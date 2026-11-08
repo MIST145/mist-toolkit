@@ -4,9 +4,15 @@ Aplicação desktop Windows que empacota as 5 ferramentas do `MIST // Toolkit` o
 
 O visual, as fontes (Orbitron / Share Tech Mono), as cores e o isolamento de cada ferramenta num `<iframe>` próprio foram mantidos exatamente como no HTML original. O `SHIM` de clipboard continua a ser injetado em cada iframe.
 
-```
-Instalador pronto: dist\MIST-Toolkit-Setup-1.0.0.exe
-```
+## Descarregar
+
+Instalador oficial (compilado no GitHub Actions, runner `windows-latest`):
+
+**https://github.com/MIST145/mist-toolkit/releases/latest**
+
+→ `MIST-Toolkit-Setup-1.0.1.exe` (77.9 MB, Windows x64)
+
+Repositório: https://github.com/MIST145/mist-toolkit
 
 ---
 
