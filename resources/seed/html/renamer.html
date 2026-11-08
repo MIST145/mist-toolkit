@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIST // RENAMER</title>
+<style>
+  :root{ --bg:#06080a; --panel:#0b1014; --panel-2:#0f151b; --line:#1c2830;
+    --accent:#00ff9c; --accent-dim:#0a5c43; --accent-2:#ff2d6b;
+    --text:#d7e6e2; --text-dim:#6d8480; --danger:#ff4d4d; --warn:#ffb020; }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:'Share Tech Mono','Courier New',monospace;min-height:100vh;}
+  body{ background-image:radial-gradient(circle at 15% 10%,rgba(0,255,156,0.06),transparent 40%),radial-gradient(circle at 85% 90%,rgba(255,45,107,0.05),transparent 40%),repeating-linear-gradient(0deg,rgba(255,255,255,0.015) 0px,transparent 1px,transparent 2px,rgba(255,255,255,0.015) 3px); }
+  .scanline{ pointer-events:none;position:fixed;inset:0;z-index:999;background:linear-gradient(rgba(0,255,156,0.02) 50%,rgba(0,0,0,0.02) 50%);background-size:100% 4px;mix-blend-mode:overlay;opacity:0.5; }
+  .wrap{max-width:920px;margin:0 auto;padding:28px 20px 60px;}
+  header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:22px;}
+  h1{font-family:'Orbitron','Share Tech Mono',monospace;font-size:22px;letter-spacing:3px;margin:0;color:var(--accent);text-shadow:0 0 12px rgba(0,255,156,0.4);}
+  h1 span{color:var(--accent-2);text-shadow:0 0 12px rgba(255,45,107,0.4);}
+  .tag{font-size:11px;color:var(--text-dim);letter-spacing:2px;}
+  .badge{font-size:10px;padding:3px 8px;border:1px solid var(--accent-dim);color:var(--accent);border-radius:2px;letter-spacing:1px;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:18px 20px;margin-bottom:18px;position:relative;}
+  .panel::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:linear-gradient(var(--accent),transparent);}
+  .panel h2{font-family:'Orbitron',monospace;font-size:13px;letter-spacing:2px;color:var(--text-dim);margin:0 0 14px 0;text-transform:uppercase;}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+  button{font-family:'Share Tech Mono',monospace;background:var(--panel-2);color:var(--accent);border:1px solid var(--accent-dim);border-radius:3px;padding:10px 16px;cursor:pointer;font-size:13px;letter-spacing:1px;transition:all .15s ease;}
+  button:hover{background:var(--accent-dim);color:#fff;box-shadow:0 0 14px rgba(0,255,156,0.3);}
+  button:disabled{opacity:0.35;cursor:not-allowed;box-shadow:none;}
+  button.primary{background:var(--accent-dim);color:#fff;}
+  button.danger{border-color:#5c1a1a;color:var(--danger);}
+  button.danger:hover{background:#5c1a1a;color:#fff;box-shadow:0 0 14px rgba(255,77,77,0.3);}
+  input[type=text]{font-family:'Share Tech Mono',monospace;background:#000;border:1px solid var(--line);color:var(--text);padding:9px 10px;border-radius:3px;font-size:13px;flex:1;min-width:180px;}
+  input[type=text]:focus{outline:none;border-color:var(--accent);}
+  select{font-family:'Share Tech Mono',monospace;background:#000;border:1px solid var(--line);color:var(--text);padding:9px 10px;border-radius:3px;font-size:13px;}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+  @media (max-width:640px){.rules{grid-template-columns:1fr;}}
+  .rule{border:1px solid var(--line);border-radius:3px;padding:10px 12px;cursor:pointer;font-size:13px;display:flex;justify-content:space-between;align-items:center;background:var(--panel-2);transition:all .12s ease;}
+  .rule:hover{border-color:var(--accent-dim);}
+  .rule.active{border-color:var(--accent);background:rgba(0,255,156,0.06);color:#fff;}
+  .rule small{color:var(--text-dim);display:block;font-size:10px;margin-top:2px;}
+  .custom-box{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);display:none;}
+  .custom-box.show{display:block;}
+  .mode-toggle{display:flex;gap:8px;margin-bottom:10px;}
+  .mode-toggle button{flex:1;}
+  .mode-toggle button.active{background:var(--accent-dim);color:#fff;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{text-align:left;color:var(--text-dim);font-weight:normal;border-bottom:1px solid var(--line);padding:8px 6px;letter-spacing:1px;font-size:11px;text-transform:uppercase;}
+  td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,0.03);word-break:break-all;}
+  tr.replace td.new{color:var(--warn);}
+  tr.err td.new{color:var(--danger);}
+  tr.ok td.new{color:var(--accent);}
+  .old{color:var(--text-dim);}
+  .arrow{color:var(--text-dim);padding:0 6px;}
+  .scroll{max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:3px;}
+  .scroll::-webkit-scrollbar{width:8px;}
+  .scroll::-webkit-scrollbar-thumb{background:var(--accent-dim);border-radius:4px;}
+  .stats{display:flex;gap:18px;margin-top:12px;font-size:12px;color:var(--text-dim);}
+  .stats b{color:var(--accent);font-size:15px;display:block;}
+  .empty{padding:30px 10px;text-align:center;color:var(--text-dim);font-size:13px;}
+  .log{background:#000;border:1px solid var(--line);border-radius:3px;padding:10px 12px;max-height:160px;overflow-y:auto;font-size:12px;line-height:1.6;margin-top:10px;}
+  .log .ok{color:var(--accent);}
+  .log .warn{color:var(--warn);}
+  .log .er{color:var(--danger);}
+  .footer-note{font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.6;}
+  .pill{display:inline-block;font-size:10px;padding:2px 7px;border-radius:10px;background:var(--accent-dim);color:#fff;margin-left:8px;}
+  .count-pill{background:transparent;border:1px solid var(--line);color:var(--text-dim);font-size:11px;padding:3px 9px;border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>MIST<span>_</span>RENAMER</h1>
+      <div class="tag">// batch prefix/suffix stripper — local file access</div>
+    </div>
+    <div class="badge" id="fsaBadge">CHECKING API...</div>
+  </header>
+
+  <div class="panel">
+    <h2>01 // Origem dos ficheiros</h2>
+    <div class="row">
+      <button class="primary" id="btnFolder">📁 Abrir pasta</button>
+      <button id="btnFiles">🖼 Selecionar ficheiros</button>
+      <span class="count-pill" id="sourceInfo">nenhuma pasta/ficheiro carregado</span>
+    </div>
+    <div class="footer-note" id="modeNote"></div>
+  </div>
+
+  <div class="panel">
+    <h2>02 // Regra de renomeação</h2>
+    <div class="mode-toggle">
+      <button class="active" id="modeStrip">✂️ Prefixo/Sufixo</button>
+      <button id="modeLua">🔗 Mapa Lua (link → nome)</button>
+    </div>
+
+    <div id="stripModeBox">
+      <div class="rules" id="ruleGrid">
+        <div class="rule" data-rule="susi-veh-">Remover prefixo <b>"susi-veh-"</b><small>susi-veh-nome.png → nome.png</small></div>
+        <div class="rule" data-rule="no_bg_">Remover prefixo <b>"no_bg_"</b><small>no_bg_nome.png → nome.png</small></div>
+        <div class="rule" data-rule="processed_">Remover prefixo <b>"processed_"</b><small>processed_nome.png → nome.png</small></div>
+        <div class="rule" data-rule="_512x512_forced" data-suffix="1">Remover sufixo <b>"_512x512_forced"</b><small>nome_512x512_forced.png → nome.png</small></div>
+        <div class="rule" data-rule="__custom__">Personalizado<small>define o teu próprio texto a remover</small></div>
+      </div>
+      <div class="custom-box" id="customBox">
+        <div class="row">
+          <select id="customPos">
+            <option value="prefix">Remover como PREFIXO (início)</option>
+            <option value="suffix">Remover como SUFIXO (antes da extensão)</option>
+            <option value="anywhere">Remover onde aparecer (qualquer posição)</option>
+          </select>
+          <input type="text" id="customText" placeholder='texto a remover, ex: "old_"'>
+        </div>
+      </div>
+    </div>
+
+    <div id="luaModeBox" style="display:none;">
+      <div class="footer-note" style="margin-bottom:10px;">
+        Carrega um ficheiro <b>.lua</b> (ou cola o conteúdo) com entradas do tipo:<br>
+        <code>["x5e53"] = { label = "x5e53", image = "https://.../09a3ezgopFef.png" },</code><br>
+        A imagem <code>09a3ezgopFef.png</code> passa a chamar-se <code>x5e53.png</code>.
+      </div>
+      <div class="row">
+        <button id="btnLuaFile">📄 Carregar ficheiro .lua</button>
+        <span class="count-pill" id="luaInfo">nenhum ficheiro lua carregado</span>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <textarea id="luaPaste" placeholder="...ou cola aqui o conteúdo do .lua" rows="4"
+          style="width:100%;font-family:'Share Tech Mono',monospace;background:#000;border:1px solid var(--line);color:var(--text);padding:9px 10px;border-radius:3px;font-size:12px;resize:vertical;"></textarea>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:14px;">
+      <button id="btnPreview" disabled>🔍 Pré-visualizar</button>
+      <span class="count-pill" id="ruleInfo">nenhuma regra selecionada</span>
+    </div>
+  </div>
+
+  <div class="panel" id="previewPanel" style="display:none;">
+    <h2>03 // Pré-visualização</h2>
+    <div class="scroll">
+      <table id="previewTable">
+        <thead><tr><th>Ficheiro original</th><th></th><th>Novo nome</th></tr></thead>
+        <tbody id="previewBody"></tbody>
+      </table>
+    </div>
+    <div class="stats">
+      <div><b id="statTotal">0</b>total</div>
+      <div><b id="statReplace">0</b>vão substituir existentes</div>
+      <div><b id="statSkip">0</b>sem alteração (ignorados)</div>
+    </div>
+    <div class="row" style="margin-top:16px;">
+      <button class="primary" id="btnApply" disabled>✅ Renomear ficheiros</button>
+      <button class="danger" id="btnCancel">Cancelar</button>
+    </div>
+    <div class="log" id="logBox" style="display:none;"></div>
+  </div>
+</div>
+
+<script>
+const hasFSA = 'showDirectoryPicker' in window;
+document.getElementById('fsaBadge').textContent = hasFSA ? 'FILE SYSTEM ACCESS: OK' : 'MODO LIMITADO (SÓ DOWNLOAD)';
+document.getElementById('fsaBadge').style.color = hasFSA ? '' : 'var(--warn)';
+document.getElementById('fsaBadge').style.borderColor = hasFSA ? '' : 'var(--warn)';
+document.getElementById('modeNote').textContent = hasFSA
+  ? 'Chrome/Edge: "Abrir pasta" renomeia os ficheiros diretamente na pasta escolhida, sem downloads. "Selecionar ficheiros" apenas permite gerar cópias renomeadas para download (o browser não deixa substituir o original ficheiro-a-ficheiro).'
+  : 'O teu browser não suporta acesso direto à pasta (File System Access API — só funciona em Chrome/Edge/Opera). Podes selecionar ficheiros e a ferramenta vai gerar downloads já com o nome corrigido.';
+
+let dirHandle = null;
+let fileEntries = [];
+let selectedRule = null;
+let previewData = [];
+let currentMode = 'strip';
+let luaMap = new Map();
+
+const IMAGE_EXT = /\.(png|jpg|jpeg|webp|gif|bmp)$/i;
+
+document.getElementById('modeStrip').addEventListener('click', () => setMode('strip'));
+document.getElementById('modeLua').addEventListener('click', () => setMode('lua'));
+
+function setMode(mode){
+  currentMode = mode;
+  document.getElementById('modeStrip').classList.toggle('active', mode === 'strip');
+  document.getElementById('modeLua').classList.toggle('active', mode === 'lua');
+  document.getElementById('stripModeBox').style.display = mode === 'strip' ? 'block' : 'none';
+  document.getElementById('luaModeBox').style.display = mode === 'lua' ? 'block' : 'none';
+  updatePreviewButton();
+}
+
+const LUA_ENTRY_RE = /\[\s*["']([^"']+)["']\s*\]\s*=\s*\{[^}]*?image\s*=\s*["']([^"']+)["'][^}]*?\}/gs;
+
+function parseLuaText(text){
+  luaMap = new Map();
+  let match;
+  LUA_ENTRY_RE.lastIndex = 0;
+  while((match = LUA_ENTRY_RE.exec(text)) !== null){
+    const key = match[1];
+    const url = match[2];
+    const filename = url.split('/').pop().split('?')[0];
+    luaMap.set(filename.toLowerCase(), key);
+  }
+  return luaMap.size;
+}
+
+function refreshLuaInfo(sourceLabel){
+  const n = luaMap.size;
+  document.getElementById('luaInfo').textContent =
+    n > 0 ? `${n} entrada(s) lidas${sourceLabel ? ' — ' + sourceLabel : ''}` : 'nenhuma entrada válida encontrada';
+  updatePreviewButton();
+}
+
+document.getElementById('btnLuaFile').addEventListener('click', () => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.lua,text/plain';
+  input.onchange = async () => {
+    const f = input.files[0];
+    if(!f) return;
+    const text = await f.text();
+    document.getElementById('luaPaste').value = '';
+    parseLuaText(text);
+    refreshLuaInfo(f.name);
+  };
+  input.click();
+});
+
+document.getElementById('luaPaste').addEventListener('input', (e) => {
+  parseLuaText(e.target.value);
+  refreshLuaInfo(e.target.value.trim() ? 'colado' : null);
+});
+
+document.getElementById('btnFolder').addEventListener('click', async () => {
+  if(!hasFSA){
+    alert('O teu browser não suporta abrir pastas diretamente. Usa "Selecionar ficheiros" em alternativa.');
+    return;
+  }
+  try{
+    dirHandle = await window.showDirectoryPicker();
+    fileEntries = [];
+    for await (const [name, handle] of dirHandle.entries()){
+      if(handle.kind === 'file' && IMAGE_EXT.test(name)){
+        fileEntries.push({name, handle});
+      }
+    }
+    document.getElementById('sourceInfo').textContent =
+      `pasta "${dirHandle.name}" — ${fileEntries.length} imagem(ns) encontrada(s)`;
+    updatePreviewButton();
+  }catch(e){
+    if(e.name !== 'AbortError') console.error(e);
+  }
+});
+
+document.getElementById('btnFiles').addEventListener('click', () => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.multiple = true;
+  input.accept = 'image/*';
+  input.onchange = () => {
+    dirHandle = null;
+    fileEntries = Array.from(input.files)
+      .filter(f => IMAGE_EXT.test(f.name))
+      .map(f => ({name: f.name, file: f}));
+    document.getElementById('sourceInfo').textContent =
+      `${fileEntries.length} ficheiro(s) selecionado(s) — modo download`;
+    updatePreviewButton();
+  };
+  input.click();
+});
+
+document.querySelectorAll('.rule').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.rule').forEach(r => r.classList.remove('active'));
+    el.classList.add('active');
+    selectedRule = el.dataset.rule;
+    const customBox = document.getElementById('customBox');
+    if(selectedRule === '__custom__'){
+      customBox.classList.add('show');
+    } else {
+      customBox.classList.remove('show');
+    }
+    const ruleInfo = document.getElementById('ruleInfo');
+    if(selectedRule === '__custom__'){
+      ruleInfo.textContent = 'regra personalizada — define o texto acima';
+    } else {
+      ruleInfo.textContent = `regra ativa: "${selectedRule}"`;
+    }
+    updatePreviewButton();
+  });
+});
+
+document.getElementById('customText').addEventListener('input', updatePreviewButton);
+
+function updatePreviewButton(){
+  const hasSource = fileEntries.length > 0;
+  let hasRule;
+  if(currentMode === 'lua'){
+    hasRule = luaMap.size > 0;
+  } else {
+    hasRule = selectedRule && (selectedRule !== '__custom__' || document.getElementById('customText').value.trim() !== '');
+  }
+  document.getElementById('btnPreview').disabled = !(hasSource && hasRule);
+}
+
+function computeNewName(filename){
+  const dot = filename.lastIndexOf('.');
+  const base = dot !== -1 ? filename.slice(0, dot) : filename;
+  const ext = dot !== -1 ? filename.slice(dot) : '';
+  let newBase = base;
+  if(selectedRule === '__custom__'){
+    const text = document.getElementById('customText').value;
+    const pos = document.getElementById('customPos').value;
+    if(!text) return filename;
+    if(pos === 'prefix' && base.startsWith(text)){
+      newBase = base.slice(text.length);
+    } else if(pos === 'suffix' && base.endsWith(text)){
+      newBase = base.slice(0, base.length - text.length);
+    } else if(pos === 'anywhere'){
+      newBase = base.split(text).join('');
+    }
+  } else {
+    const ruleEl = document.querySelector(`.rule[data-rule="${CSS.escape(selectedRule)}"]`);
+    const isSuffix = ruleEl && ruleEl.dataset.suffix === '1';
+    if(isSuffix){
+      if(base.endsWith(selectedRule)) newBase = base.slice(0, base.length - selectedRule.length);
+    } else {
+      if(base.startsWith(selectedRule)) newBase = base.slice(selectedRule.length);
+    }
+  }
+  if(newBase.length === 0) newBase = base;
+  return newBase + ext;
+}
+
+function computeNewNameFromLua(filename){
+  const dot = filename.lastIndexOf('.');
+  const ext = dot !== -1 ? filename.slice(dot) : '';
+  const key = luaMap.get(filename.toLowerCase());
+  if(key === undefined) return null;
+  return key + ext;
+}
+
+document.getElementById('btnPreview').addEventListener('click', async () => {
+  previewData = [];
+  const existingNames = new Set(fileEntries.map(f => f.name));
+  const bodyEl = document.getElementById('previewBody');
+  bodyEl.innerHTML = '';
+  let total = 0, replace = 0, skip = 0, noMatch = 0;
+  for(const entry of fileEntries){
+    let newName, unchanged, noMatchEntry = false;
+    if(currentMode === 'lua'){
+      const mapped = computeNewNameFromLua(entry.name);
+      if(mapped === null){
+        newName = entry.name;
+        unchanged = true;
+        noMatchEntry = true;
+      } else {
+        newName = mapped;
+        unchanged = newName === entry.name;
+      }
+    } else {
+      newName = computeNewName(entry.name);
+      unchanged = newName === entry.name;
+    }
+    const willReplace = !unchanged && existingNames.has(newName);
+    if(noMatchEntry){ noMatch++; }
+    else if(unchanged){ skip++; }
+    else { total++; }
+    if(willReplace) replace++;
+    previewData.push({...entry, newName, unchanged: unchanged || noMatchEntry, willReplace});
+    const tr = document.createElement('tr');
+    tr.className = noMatchEntry ? 'err' : (unchanged ? '' : (willReplace ? 'replace' : 'ok'));
+    let newCell;
+    if(noMatchEntry){
+      newCell = '<span style="color:var(--danger)">(sem correspondência no lua)</span>';
+    } else if(unchanged){
+      newCell = '<span style="color:var(--text-dim)">(sem alteração)</span>';
+    } else {
+      newCell = escapeHtml(newName) + (willReplace ? ' <span class="pill">SUBSTITUI</span>' : '');
+    }
+    tr.innerHTML = `
+      <td class="old">${escapeHtml(entry.name)}</td>
+      <td class="arrow">→</td>
+      <td class="new">${newCell}</td>
+    `;
+    bodyEl.appendChild(tr);
+  }
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statReplace').textContent = replace;
+  document.getElementById('statSkip').textContent = skip + (noMatch ? ` (+${noMatch} sem match)` : '');
+  document.getElementById('previewPanel').style.display = 'block';
+  document.getElementById('btnApply').disabled = total === 0;
+  document.getElementById('logBox').style.display = 'none';
+  document.getElementById('logBox').innerHTML = '';
+  document.getElementById('previewPanel').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+document.getElementById('btnCancel').addEventListener('click', () => {
+  document.getElementById('previewPanel').style.display = 'none';
+});
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+document.getElementById('btnApply').addEventListener('click', async () => {
+  const logBox = document.getElementById('logBox');
+  logBox.style.display = 'block';
+  logBox.innerHTML = '';
+  const toProcess = previewData.filter(p => !p.unchanged);
+  let ok = 0, err = 0;
+  const log = (msg, cls) => {
+    const line = document.createElement('div');
+    line.className = cls;
+    line.textContent = msg;
+    logBox.appendChild(line);
+    logBox.scrollTop = logBox.scrollHeight;
+  };
+  if(dirHandle){
+    for(const item of toProcess){
+      try{
+        const fileHandle = item.handle;
+        const file = await fileHandle.getFile();
+        const newHandle = await dirHandle.getFileHandle(item.newName, {create:true});
+        const writable = await newHandle.createWritable();
+        await writable.write(await file.arrayBuffer());
+        await writable.close();
+        await dirHandle.removeEntry(item.name);
+        log(`[OK] ${item.name} -> ${item.newName}`, 'ok');
+        ok++;
+      }catch(e){
+        log(`[ERRO] ${item.name}: ${e.message}`, 'er');
+        err++;
+      }
+    }
+    log(`Concluído. ${ok} renomeado(s), ${err} erro(s).`, ok && !err ? 'ok' : 'warn');
+    fileEntries = [];
+    for await (const [name, handle] of dirHandle.entries()){
+      if(handle.kind === 'file' && IMAGE_EXT.test(name)) fileEntries.push({name, handle});
+    }
+    document.getElementById('sourceInfo').textContent =
+      `pasta "${dirHandle.name}" — ${fileEntries.length} imagem(ns) encontrada(s)`;
+  } else {
+    log('Modo sem acesso à pasta: a gerar downloads com os novos nomes...', 'warn');
+    for(const item of toProcess){
+      try{
+        const url = URL.createObjectURL(item.file);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = item.newName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        log(`[OK] download: ${item.newName}`, 'ok');
+        ok++;
+        await new Promise(r => setTimeout(r, 150));
+      }catch(e){
+        log(`[ERRO] ${item.name}: ${e.message}`, 'er');
+        err++;
+      }
+    }
+    log(`Concluído. ${ok} download(s) gerado(s), ${err} erro(s). Apaga os ficheiros antigos manualmente.`, 'warn');
+  }
+});
+</script>
+</body>
+</html>

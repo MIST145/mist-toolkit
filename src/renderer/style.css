@@ -1,0 +1,238 @@
+/* ═══════════════════════════════════════════════════
+   MIST // Toolkit — shell
+   Bloco original (sidebar, brand, views, media query) mantido 1:1.
+   ═══════════════════════════════════════════════════ */
+:root{
+  --bg:#05080d; --panel:#0a1119; --panel2:#0d1722; --line:#12304a;
+  --cyan:#00e5ff; --blue:#007bff; --text:#c9e8f2; --dim:#5d7f92;
+  --mono:'Share Tech Mono',Consolas,'Courier New',monospace;
+  --head:'Orbitron','Share Tech Mono',sans-serif;
+  --sb:64px; --sb-open:224px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--mono);overflow:hidden}
+
+/* ── SIDEBAR ── */
+.sb{
+  position:fixed;left:0;top:0;bottom:0;width:var(--sb);z-index:20;
+  background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;overflow:hidden;
+  transition:width .18s ease, box-shadow .18s ease;
+}
+.sb:hover,.sb:focus-within{width:var(--sb-open);box-shadow:8px 0 30px rgba(0,0,0,.55)}
+.brand{
+  height:64px;flex:none;display:flex;align-items:center;gap:14px;padding:0 15px;
+  border-bottom:1px solid var(--line);white-space:nowrap;
+}
+.logo{
+  flex:none;width:34px;height:34px;display:grid;place-items:center;
+  border:1px solid var(--cyan);color:var(--cyan);font-family:var(--head);font-weight:800;font-size:16px;
+  text-shadow:0 0 10px rgba(0,229,255,.6);box-shadow:inset 0 0 10px rgba(0,229,255,.15);
+}
+.brand b{font-family:var(--head);font-size:13px;letter-spacing:3px;color:var(--cyan);font-weight:800}
+.brand b i{font-style:normal;color:var(--blue)}
+.nav{display:flex;flex-direction:column;gap:4px;padding:12px 8px;flex:1;overflow-y:auto;overflow-x:hidden}
+.item{
+  position:relative;display:flex;align-items:center;gap:14px;width:100%;flex:none;
+  height:48px;padding:0 11px;border:1px solid transparent;background:transparent;
+  color:var(--dim);font-family:var(--mono);font-size:13px;letter-spacing:1px;text-transform:uppercase;
+  text-align:left;cursor:pointer;white-space:nowrap;transition:color .12s,background .12s,border-color .12s;
+}
+.item svg{flex:none;width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.item .lbl{display:flex;flex-direction:column;line-height:1.25;opacity:0;transition:opacity .12s}
+.item .lbl small{font-size:10px;letter-spacing:.5px;color:var(--dim);text-transform:none}
+.sb:hover .item .lbl,.sb:focus-within .item .lbl{opacity:1;transition-delay:.06s}
+.item:hover{color:var(--text);background:rgba(0,229,255,.05)}
+.item:focus-visible{outline:1px solid var(--cyan);outline-offset:-1px}
+.item.on{color:var(--cyan);background:rgba(0,229,255,.08);border-color:var(--line)}
+.item.on::before{content:"";position:absolute;left:-9px;top:8px;bottom:8px;width:3px;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.item.on .lbl small{color:var(--dim)}
+.foot{flex:none;padding:12px 18px;border-top:1px solid var(--line);font-size:10px;color:var(--dim);letter-spacing:1px;white-space:nowrap;overflow:hidden}
+
+/* ── CONTENT ── */
+main{position:fixed;inset:0 0 0 var(--sb);background:var(--bg)}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+.view iframe{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+
+/* ── MOBILE: bottom bar ── */
+@media(max-width:640px){
+  .sb,.sb:hover,.sb:focus-within{
+    top:auto;width:100%;height:calc(58px + env(safe-area-inset-bottom,0px));
+    flex-direction:row;border-right:0;border-top:1px solid var(--line);box-shadow:none;
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  .brand,.foot{display:none}
+  .nav{flex-direction:row;padding:6px;gap:6px;overflow-x:auto;overflow-y:hidden}
+  .item{justify-content:center;height:100%;padding:0;flex:1 0 auto;min-width:56px}
+  .item .lbl,.sb:hover .item .lbl{display:none}
+  .item.on::before{left:8px;right:8px;top:-7px;bottom:auto;width:auto;height:3px}
+  main{inset:0 0 calc(58px + env(safe-area-inset-bottom,0px)) 0}
+}
+
+/* ════════════════════════════════════════════════════════════
+   Adições ao shell: CRUD de categorias, drag-and-drop, modais.
+   Tudo o resto acima é CSS original, sem alterações.
+   ════════════════════════════════════════════════════════════ */
+
+[hidden]{display:none !important}
+
+/* ── itens gerados: ícone + ações em hover ── */
+.slot{position:relative;flex:none}
+.slot .ico{display:flex;flex:none;align-items:center;justify-content:center}
+.slot .item{width:100%}
+
+.slot .acts{
+  position:absolute;right:5px;top:50%;transform:translateY(-50%);
+  display:flex;gap:3px;opacity:0;pointer-events:none;transition:opacity .12s;
+}
+.slot:hover .acts{opacity:1;pointer-events:auto}
+.slot .acts .mini{
+  width:24px;height:24px;display:grid;place-items:center;padding:0;
+  border:1px solid transparent;background:rgba(5,8,13,.85);color:var(--dim);
+  cursor:pointer;transition:color .12s,border-color .12s,background .12s;
+}
+.slot .acts .mini svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.slot .acts .mini:hover{color:var(--cyan);border-color:var(--cyan);background:rgba(0,229,255,.12)}
+.slot .acts .mini.danger:hover{color:#ff6b6b;border-color:#ff4d4d;background:rgba(255,77,77,.12)}
+.sb:not(:hover):not(:focus-within) .slot .acts{opacity:0 !important;pointer-events:none !important}
+
+/* ── drag & drop ── */
+.slot.dragging{opacity:.35}
+.slot.drop-before::before,
+.slot.drop-after::after{
+  content:"";position:absolute;left:6px;right:6px;height:2px;background:var(--cyan);
+  box-shadow:0 0 10px var(--cyan);z-index:5;
+}
+.slot.drop-before::before{top:-2px}
+.slot.drop-after::after{bottom:-2px}
+
+/* ── botão "+" no fundo da sidebar ── */
+.add{
+  flex:none;display:flex;align-items:center;gap:14px;height:38px;margin:6px 8px 8px;padding:0 11px;
+  border:1px dashed var(--line);background:rgba(0,229,255,.02);color:var(--dim);
+  font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;
+  cursor:pointer;white-space:nowrap;transition:color .12s,border-color .12s,background .12s;
+}
+.add:hover{color:var(--cyan);border-color:var(--cyan);background:rgba(0,229,255,.08)}
+.add:focus-visible{outline:1px solid var(--cyan);outline-offset:-1px}
+.add svg{flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.add .lbl{opacity:0;transition:opacity .12s}
+.sb:hover .add .lbl,.sb:focus-within .add .lbl{opacity:1;transition-delay:.06s}
+
+/* ── webview (categorias tipo link) ── */
+.view iframe,.view webview,.view .embed{
+  width:100%;height:100%;border:0;display:block;background:var(--bg);
+}
+
+/* ── estado vazio / erro de vista ── */
+.empty{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;color:var(--dim);text-align:center;padding:24px;
+}
+.empty-logo{font-family:var(--head);font-size:22px;letter-spacing:6px;color:var(--cyan);text-shadow:0 0 18px rgba(0,229,255,.45)}
+.empty-logo span{color:var(--blue)}
+.empty p{margin:0;font-size:12px;letter-spacing:1px}
+
+.view-error{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;text-align:center;padding:32px;color:var(--dim);
+}
+.view-error h3{margin:0;font-family:var(--head);font-size:14px;letter-spacing:3px;text-transform:uppercase;color:var(--cyan)}
+.view-error p{margin:0;max-width:520px;font-size:12px;line-height:1.6}
+
+/* ── botões ── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:10px 18px;border:1px solid var(--cyan);background:rgba(0,229,255,.08);color:var(--cyan);
+  font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;
+  cursor:pointer;transition:background .12s,color .12s,border-color .12s;
+}
+.btn:hover{background:rgba(0,229,255,.16)}
+.btn:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{border-color:var(--line);color:var(--dim);background:transparent}
+.btn.ghost:hover{color:var(--text);border-color:var(--dim);background:rgba(255,255,255,.03)}
+.btn.danger{border-color:#ff4d4d;color:#ff6b6b;background:rgba(255,77,77,.08)}
+.btn.danger:hover{background:rgba(255,77,77,.18)}
+.btn.sm{padding:7px 12px;font-size:10px;letter-spacing:1px}
+
+/* ── modais ── */
+.overlay{
+  position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:28px;
+  background:rgba(2,5,9,.74);backdrop-filter:blur(3px);
+}
+.modal{
+  width:min(660px,100%);max-height:100%;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--line);
+  box-shadow:0 28px 80px rgba(0,0,0,.75),inset 0 0 0 1px rgba(0,229,255,.05);
+}
+.modal.narrow{width:min(440px,100%)}
+.modal-h{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 18px;border-bottom:1px solid var(--line);
+}
+.modal-h h2{
+  margin:0;font-family:var(--head);font-size:12px;font-weight:800;letter-spacing:3px;
+  text-transform:uppercase;color:var(--cyan);
+}
+.x{
+  width:26px;height:26px;display:grid;place-items:center;border:1px solid transparent;
+  background:transparent;color:var(--dim);cursor:pointer;font-size:14px;line-height:1;
+  transition:color .12s,border-color .12s;
+}
+.x:hover{color:var(--cyan);border-color:var(--line)}
+.modal-b{padding:18px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.modal-f{
+  flex:none;display:flex;justify-content:flex-end;gap:10px;
+  padding:14px 18px;border-top:1px solid var(--line);
+}
+
+/* ── campos ── */
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld > span{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--dim)}
+.fld input,.fld textarea{
+  width:100%;padding:9px 11px;background:var(--panel2);border:1px solid var(--line);
+  color:var(--text);font-family:var(--mono);font-size:13px;border-radius:2px;outline:none;
+  transition:border-color .12s,box-shadow .12s;
+}
+.fld input:focus,.fld textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(0,229,255,.25)}
+.fld textarea{resize:vertical;min-height:64px;line-height:1.45}
+#fHtml{min-height:150px;font-size:12px;white-space:pre;overflow:auto}
+#fIcon{min-height:64px;font-size:11px;color:var(--dim)}
+.fld input[readonly]{color:var(--dim);cursor:default}
+.hint{color:var(--dim);font-size:10px;letter-spacing:.3px}
+.hint code{color:var(--cyan);font-family:var(--mono)}
+.row{display:flex;gap:8px;align-items:center}
+.row input{flex:1;min-width:0}
+.confirm-text{margin:0;font-size:12.5px;line-height:1.6;color:var(--text)}
+
+/* ── segmentos (tipo / origem) ── */
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg-b{
+  flex:1 1 120px;padding:9px 10px;border:1px solid var(--line);background:transparent;
+  color:var(--dim);font-family:var(--mono);font-size:11px;letter-spacing:1px;
+  text-transform:uppercase;cursor:pointer;transition:color .12s,border-color .12s,background .12s;
+}
+.seg-b:hover{color:var(--text);border-color:var(--dim)}
+.seg-b.on{color:var(--cyan);border-color:var(--cyan);background:rgba(0,229,255,.08)}
+.seg2 .seg-b{flex:1 1 100px}
+
+.err{margin:0;color:#ff6b6b;font-size:12px;letter-spacing:.3px}
+
+/* ── toasts ── */
+.toasts{
+  position:fixed;right:16px;bottom:16px;z-index:90;display:flex;flex-direction:column;gap:8px;
+  max-width:min(420px,80vw);
+}
+.toast{
+  padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--cyan);
+  color:var(--text);font-size:12px;letter-spacing:.3px;box-shadow:0 12px 34px rgba(0,0,0,.55);
+  animation:toast-in .18s ease;
+}
+.toast.err{border-left-color:#ff4d4d}
+.toast.out{opacity:0;transform:translateY(6px);transition:opacity .24s,transform .24s}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* a sidebar colapsada esconde as ações também em teclado */
+.sb:not(:hover):not(:focus-within) .add .lbl{opacity:0}

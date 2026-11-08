@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎮 FiveM Item Image Finder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/sora@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/sora@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/500.css">
+<style>
+  :root{
+    --bg:#0a0e16; --panel:#111827; --panel2:#0d1320; --line:rgba(148,163,184,.14);
+    --txt:#e7ebf3; --mut:#8b95a8;
+    --acc:#f59e0b; --acc2:#fb923c;
+    --ok:#34d399; --bad:#fb7185; --warn:#fbbf24; --info:#38bdf8;
+    --new1:#22d3ee; --new2:#818cf8;
+    --radius:16px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--txt);
+    min-height:100vh; position:relative; overflow-x:hidden;
+  }
+  body::before{
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(700px 420px at 12% -6%, rgba(245,158,11,.13), transparent 62%),
+      radial-gradient(700px 460px at 92% 4%, rgba(129,140,248,.13), transparent 62%),
+      radial-gradient(560px 380px at 50% 110%, rgba(52,211,153,.07), transparent 60%);
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:34px 22px 70px;position:relative;z-index:1}
+
+  header{text-align:center;margin-bottom:34px}
+  .logo-badge{
+    width:66px;height:66px;border-radius:20px;display:inline-flex;align-items:center;justify-content:center;
+    font-size:32px;background:linear-gradient(135deg,#f59e0b,#ef4444);
+    box-shadow:0 12px 34px rgba(245,158,11,.35), inset 0 1px 0 rgba(255,255,255,.35);
+    margin-bottom:14px; animation:float 4s ease-in-out infinite;
+  }
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  h1{
+    font-family:'Sora',sans-serif;font-weight:700;font-size:clamp(26px,4vw,40px);letter-spacing:-.5px;
+    background:linear-gradient(90deg,#fbbf24,#f97316 45%,#a5b4fc);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  header p{color:var(--mut);margin-top:8px;font-size:15px}
+
+  .panel{
+    background:linear-gradient(180deg,rgba(23,30,46,.92),rgba(13,19,32,.92));
+    border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+
+  .uploads{display:grid;grid-template-columns:1.2fr .8fr;gap:18px;margin-bottom:20px}
+  @media(max-width:860px){.uploads{grid-template-columns:1fr}}
+  .up-card{padding:22px}
+  .up-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .step-n{
+    width:28px;height:28px;border-radius:9px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    font-family:'Sora';font-weight:700;font-size:14px;color:#0a0e16;background:linear-gradient(135deg,var(--acc),var(--acc2));
+  }
+  .up-head h3{font-family:'Sora';font-size:15.5px;font-weight:600}
+  .dropzone{
+    border:2px dashed rgba(148,163,184,.3); border-radius:14px; padding:30px 18px; text-align:center;
+    cursor:pointer; transition:.22s; background:rgba(255,255,255,.015);
+  }
+  .dropzone:hover,.dropzone.drag{border-color:var(--acc);background:rgba(245,158,11,.06)}
+  .dropzone p{color:var(--mut);font-size:14px;margin-bottom:14px}
+  .file-info{display:block;margin-top:12px;font-size:13px;color:var(--ok);font-weight:500;min-height:18px}
+  .file-info.dim{color:var(--mut)}
+  .up-body{padding:8px 2px;text-align:center}
+  .up-body p{color:var(--mut);font-size:13.5px;margin-bottom:14px;line-height:1.5}
+  .up-body p b{color:var(--txt)}
+  .src-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .src-row .btn{flex:1 1 auto;min-width:150px}
+  .src-or{
+    display:flex;align-items:center;gap:10px;color:var(--mut);font-size:10.5px;
+    letter-spacing:1.6px;margin:13px 0 13px;text-transform:uppercase;font-weight:600;
+  }
+  .src-or::before,.src-or::after{content:'';flex:1;height:1px;background:var(--line)}
+  .demo-row{text-align:center;margin:-4px 0 22px}
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    font-family:'Inter';font-weight:600;font-size:13.5px;color:var(--txt);
+    background:#1b2436;border:1px solid var(--line);border-radius:11px;
+    padding:10px 16px;cursor:pointer;transition:.18s;white-space:nowrap;
+  }
+  .btn:hover:not(:disabled){transform:translateY(-1px);border-color:rgba(245,158,11,.5)}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  .btn.primary{
+    background:linear-gradient(135deg,#f59e0b,#ea580c);border:none;color:#160d02;
+    box-shadow:0 6px 18px rgba(245,158,11,.32);
+  }
+  .btn.primary:hover:not(:disabled){box-shadow:0 9px 24px rgba(245,158,11,.45)}
+  .btn.new{
+    background:linear-gradient(135deg,var(--new1),var(--new2));border:none;color:#06121a;
+    box-shadow:0 6px 18px rgba(56,189,248,.28);position:relative;
+  }
+  .btn.new:hover:not(:disabled){box-shadow:0 10px 26px rgba(99,102,241,.45)}
+  .btn.ghost{background:transparent}
+  .btn.success{background:linear-gradient(135deg,#10b981,#059669);border:none;color:#04150e}
+  .chip-new{
+    font-size:9.5px;font-weight:700;letter-spacing:.8px;padding:2.5px 7px;border-radius:99px;
+    background:rgba(255,255,255,.25);color:#041019;
+  }
+  .link-btn{background:none;border:none;color:var(--info);font-size:13px;cursor:pointer;font-family:'Inter';text-decoration:underline dotted;opacity:.85}
+  .link-btn:hover{opacity:1}
+
+  .stats{display:none;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  .stats.show{display:grid;animation:rise .45s ease}
+  @media(max-width:860px){.stats{grid-template-columns:repeat(2,1fr)}}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .stat{padding:16px 18px;position:relative;overflow:hidden}
+  .stat::after{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:4px}
+  .stat.t::after{background:var(--info)} .stat.f::after{background:var(--ok)}
+  .stat.m::after{background:var(--bad)} .stat.r::after{background:var(--acc)}
+  .stat .num{font-family:'Sora';font-weight:700;font-size:30px;line-height:1.15}
+  .stat.t .num{color:var(--info)} .stat.f .num{color:var(--ok)}
+  .stat.m .num{color:var(--bad)} .stat.r .num{color:var(--acc)}
+  .stat .cap{color:var(--mut);font-size:12.5px;margin-top:3px}
+  .rate-bar{height:7px;border-radius:99px;background:#1a2234;margin-top:10px;overflow:hidden}
+  .rate-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#34d399);transition:width .9s cubic-bezier(.2,.7,.2,1)}
+
+  .toolbar{display:none;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;margin-bottom:12px}
+  .toolbar.show{display:flex;animation:rise .45s ease}
+  .tabs{display:flex;background:#0c1120;border:1px solid var(--line);border-radius:11px;padding:4px;gap:4px}
+  .tabs button{
+    border:none;background:transparent;color:var(--mut);font-family:'Inter';font-weight:600;font-size:13px;
+    padding:7px 14px;border-radius:8px;cursor:pointer;transition:.16s;display:flex;gap:6px;align-items:center;
+  }
+  .tabs button:hover{color:var(--txt)}
+  .tabs button.active{background:#212c44;color:var(--txt);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  .tabs .n{font-size:11px;background:rgba(148,163,184,.15);padding:1px 7px;border-radius:99px}
+  .spacer{flex:1}
+  .gen-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  .gen-hint{font-size:11.5px;color:var(--mut)}
+  .gen-hint b{color:var(--new1)}
+
+  .selbar{display:none;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;margin-bottom:18px;font-size:13px}
+  .selbar.show{display:flex;animation:rise .45s ease}
+  .sel-label{font-weight:600;color:var(--mut);letter-spacing:.4px;font-size:12px;text-transform:uppercase}
+  .sel-count{color:var(--txt)}
+  .sel-count b{color:var(--acc)}
+  .divider{width:1px;height:24px;background:var(--line)}
+  .dest-name{color:var(--ok);font-weight:500;font-size:12.5px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .copyprog{display:none;width:100%;gap:10px;align-items:center}
+  .copyprog.show{display:flex}
+  .copyprog .bar{flex:1;height:6px;border-radius:99px;background:#1a2234;overflow:hidden}
+  .copyprog .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--new1),var(--new2));transition:width .15s}
+  .copyprog span{font-size:12px;color:var(--mut);white-space:nowrap}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:14px}
+  .card{
+    background:linear-gradient(180deg,rgba(23,30,46,.9),rgba(13,19,32,.9));
+    border:1px solid var(--line);border-radius:14px;padding:12px;position:relative;cursor:pointer;
+    transition:.18s;animation:pop .3s ease both;
+  }
+  @keyframes pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+  .card:hover{transform:translateY(-3px);border-color:rgba(148,163,184,.35);box-shadow:0 12px 26px rgba(0,0,0,.4)}
+  .card.ok{box-shadow:inset 3px 0 0 var(--ok)}
+  .card.miss{box-shadow:inset 3px 0 0 var(--bad)}
+  .card.sel{border-color:var(--acc);box-shadow:0 0 0 1.5px var(--acc),inset 3px 0 0 var(--acc)}
+  .chk{position:absolute;top:9px;right:9px;z-index:2}
+  .chk input{
+    appearance:none;width:19px;height:19px;border-radius:6px;border:2px solid rgba(148,163,184,.5);
+    background:#0c1120;cursor:pointer;transition:.15s;display:block;
+  }
+  .chk input:checked{background:var(--acc);border-color:var(--acc)}
+  .chk input:checked::after{content:'✔';display:flex;align-items:center;justify-content:center;height:100%;font-size:11px;color:#160d02;font-weight:700}
+  .thumb{
+    height:96px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;
+    background:repeating-conic-gradient(#151c2c 0 25%,#101624 0 50%) 0 0/22px 22px;overflow:hidden;position:relative;
+  }
+  .thumb img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}
+  .ph{font-size:34px;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+  .sim{
+    position:absolute;bottom:7px;right:7px;font-family:'JetBrains Mono';font-size:11px;font-weight:600;
+    padding:2.5px 8px;border-radius:99px;letter-spacing:.3px;
+  }
+  .sim.s100{background:rgba(52,211,153,.16);color:var(--ok);border:1px solid rgba(52,211,153,.45)}
+  .sim.shi{background:rgba(163,230,53,.13);color:#a3e635;border:1px solid rgba(163,230,53,.4)}
+  .sim.mid{background:rgba(251,191,36,.13);color:var(--warn);border:1px solid rgba(251,191,36,.4)}
+  .sim.low{background:rgba(251,113,133,.13);color:var(--bad);border:1px solid rgba(251,113,133,.4)}
+  .card h4{
+    font-family:'JetBrains Mono';font-size:13px;font-weight:500;margin-bottom:3px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:24px;
+  }
+  .card .lbl{color:var(--txt);font-size:12.5px;opacity:.85;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card .path{
+    font-family:'JetBrains Mono';font-size:10.5px;color:var(--mut);word-break:break-all;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:26px;
+  }
+  .card .path.none{color:rgba(251,113,133,.75);font-style:italic;font-family:'Inter';font-size:11.5px}
+  .card .path .src-ico{opacity:.8}
+  .card .foot{display:flex;justify-content:space-between;align-items:center;margin-top:9px}
+  .st{font-size:11.5px;font-weight:600}
+  .st.ok{color:var(--ok)} .st.no{color:var(--bad)}
+  .badge-url{
+    font-size:9.5px;font-weight:700;letter-spacing:.5px;padding:2px 6px;border-radius:99px;
+    background:rgba(56,189,248,.14);color:var(--info);border:1px solid rgba(56,189,248,.35);
+  }
+
+  .empty{text-align:center;padding:70px 20px;color:var(--mut)}
+  .empty .big{font-size:46px;margin-bottom:12px;opacity:.7}
+  .empty h3{font-family:'Sora';color:var(--txt);font-size:17px;margin-bottom:6px}
+
+  .overlay{
+    position:fixed;inset:0;background:rgba(6,9,15,.82);backdrop-filter:blur(6px);z-index:50;
+    display:none;align-items:center;justify-content:center;
+  }
+  .overlay.show{display:flex}
+  .ov-box{text-align:center;width:min(380px,86vw)}
+  .spinner{
+    width:54px;height:54px;border-radius:50%;margin:0 auto 18px;
+    border:4px solid rgba(245,158,11,.18);border-top-color:var(--acc);animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .ov-box h3{font-family:'Sora';font-size:17px;margin-bottom:6px}
+  .ov-box p{color:var(--mut);font-size:13px;margin-bottom:16px}
+  .ov-bar{height:8px;border-radius:99px;background:#1a2234;overflow:hidden}
+  .ov-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--ok));transition:width .12s}
+
+  .backdrop{
+    position:fixed;inset:0;background:rgba(6,9,15,.75);backdrop-filter:blur(6px);z-index:60;
+    display:none;align-items:center;justify-content:center;padding:20px;
+  }
+  .backdrop.show{display:flex}
+  .modal{
+    width:min(460px,94vw);padding:28px;text-align:center;animation:rise .3s ease;
+  }
+  .modal .m-ico{
+    width:58px;height:58px;border-radius:17px;margin:0 auto 14px;font-size:26px;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,var(--new1),var(--new2));box-shadow:0 10px 26px rgba(56,189,248,.35);
+  }
+  .modal h3{font-family:'Sora';font-size:18px;margin-bottom:8px}
+  .modal>p{color:var(--mut);font-size:13.5px;line-height:1.55;margin-bottom:18px}
+  .modal b.hl{color:var(--new1)}
+  .m-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  .ms{border:1px solid var(--line);border-radius:12px;padding:14px;background:rgba(255,255,255,.02)}
+  .ms b{font-family:'Sora';font-size:26px;display:block}
+  .ms.out b{color:var(--ok)} .ms.keep b{color:var(--warn)}
+  .ms span{font-size:11.5px;color:var(--mut)}
+  .fname{
+    font-family:'JetBrains Mono';font-size:11.5px;color:var(--info);background:rgba(56,189,248,.08);
+    border:1px dashed rgba(56,189,248,.35);border-radius:9px;padding:9px 10px;word-break:break-all;margin-bottom:18px;
+  }
+  .m-actions{display:flex;gap:10px;justify-content:center}
+  .m-actions .btn{min-width:128px}
+
+  .toasts{position:fixed;bottom:20px;right:20px;z-index:80;display:flex;flex-direction:column;gap:10px}
+  .toast{
+    padding:12px 16px;border-radius:12px;font-size:13.5px;font-weight:500;max-width:340px;
+    background:#151d2e;border:1px solid var(--line);box-shadow:0 12px 30px rgba(0,0,0,.5);
+    animation:slideIn .3s ease;
+  }
+  @keyframes slideIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+  .toast.out{opacity:0;transform:translateX(24px);transition:.35s}
+  .toast.success{border-color:rgba(52,211,153,.5)} .toast.error{border-color:rgba(251,113,133,.5)}
+  .toast.warn{border-color:rgba(251,191,36,.5)} .toast.info{border-color:rgba(56,189,248,.5)}
+
+  footer{text-align:center;margin-top:44px;color:var(--mut);font-size:12px;opacity:.75}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo-badge">🎮</div>
+    <h1>FiveM Item Image Finder</h1>
+    <p>Find images for your ox_inventory items — from a local folder or a JSON list of image URLs</p>
+  </header>
+
+  <section class="uploads">
+    <div class="panel up-card">
+      <div class="up-head"><div class="step-n">1</div><h3>📁 Select the JSON file generated by the script</h3></div>
+      <div class="dropzone" id="dropzone">
+        <p>Drag and drop the file here or click the button below</p>
+        <button class="btn primary" type="button">📄 Select JSON File</button>
+        <span class="file-info dim" id="jsonInfo">No file loaded</span>
+      </div>
+    </div>
+
+    <div class="panel up-card">
+      <div class="up-head"><div class="step-n">2</div><h3>🖼️ Select the image source</h3></div>
+      <div class="up-body">
+        <p>Pick a <b>folder with local images</b> (PNG, JPG, GIF, WEBP...) <br>or a <b>JSON with image URLs</b> <code>{ name, url }</code></p>
+        <div class="src-row">
+          <button class="btn primary" id="btnFolder" type="button">🗂️ Select Images Folder</button>
+          <button class="btn new" id="btnImgJson" type="button">🔗 Load Image URLs JSON</button>
+        </div>
+        <span class="file-info dim" id="folderInfo">No image source loaded</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="demo-row">
+    <button class="link-btn" id="btnDemo" type="button">⚡ Load demo data</button>
+  </div>
+
+  <section class="stats" id="statsSection">
+    <div class="panel stat t"><div class="num" id="stTotal">0</div><div class="cap">Total Items</div></div>
+    <div class="panel stat f"><div class="num" id="stFound">0</div><div class="cap">Images Found</div></div>
+    <div class="panel stat m"><div class="num" id="stMissing">0</div><div class="cap">Still Missing</div></div>
+    <div class="panel stat r">
+      <div class="num"><span id="stRate">0</span>%</div><div class="cap">Success Rate</div>
+      <div class="rate-bar"><i id="rateBar"></i></div>
+    </div>
+  </section>
+
+  <section class="panel toolbar" id="toolbar">
+    <div class="tabs" id="tabs">
+      <button class="active" data-f="all">All <span class="n" id="cAll">0</span></button>
+      <button data-f="found">Found <span class="n" id="cFound">0</span></button>
+      <button data-f="miss">Missing <span class="n" id="cMiss">0</span></button>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="btnExport" disabled>📤 Export Results</button>
+    <div class="gen-wrap">
+      <button class="btn new" id="btnGen" disabled>✨ Generate JSON without 100% <span class="chip-new">NEW</span></button>
+      <span class="gen-hint" id="genHint"></span>
+    </div>
+  </section>
+
+  <section class="panel selbar" id="selbar">
+    <span class="sel-label">Select</span>
+    <button class="btn" id="btnSelAll">☑ Select All</button>
+    <button class="btn" id="btnSel100">🎯 Select Only 100%</button>
+    <button class="btn ghost" id="btnSelClear">🧹 Clear</button>
+    <div class="divider"></div>
+    <span class="sel-count">Copy Selected: <b id="selCount">0</b></span>
+    <button class="btn" id="btnDest">📂 Select Destination Folder</button>
+    <span class="dest-name" id="destName"></span>
+    <button class="btn success" id="btnCopy" disabled>▶ Start Copy</button>
+    <div class="copyprog" id="copyProg"><div class="bar"><i id="copyBar"></i></div><span id="copyText"></span></div>
+  </section>
+
+  <section class="grid" id="grid"></section>
+  <div class="empty" id="emptyState">
+    <div class="big">🔍</div>
+    <h3>No results yet</h3>
+    <p>Load the JSON file of missing items and the image source (folder or URL list) to start the search.</p>
+  </div>
+
+  <footer>Tool for ox_inventory · FiveM · Generates new missing items file excluding 100% identified items</footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="ov-box">
+    <div class="spinner"></div>
+    <h3>Processing images...</h3>
+    <p id="ovDetail">Preparing</p>
+    <div class="ov-bar"><i id="ovBar"></i></div>
+  </div>
+</div>
+
+<div class="backdrop" id="genBackdrop">
+  <div class="panel modal">
+    <div class="m-ico">✨</div>
+    <h3>Generate updated missing JSON</h3>
+    <p>A new version of the input file will be created, <b class="hl">excluding all items identified with 100% match</b> during the search. Other items (partial or not found) remain.</p>
+    <div class="m-stats">
+      <div class="ms out"><b id="mRemoved">0</b><span>removed (100%)</span></div>
+      <div class="ms keep"><b id="mKept">0</b><span>remain in file</span></div>
+    </div>
+    <div class="fname" id="mFileName"></div>
+    <div class="m-actions">
+      <button class="btn ghost" id="genCancel">Cancel</button>
+      <button class="btn new" id="genOk">⬇ Generate File</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<input type="file" id="jsonInput" accept=".json,application/json" hidden>
+<input type="file" id="folderInput" webkitdirectory directory multiple hidden>
+<input type="file" id="imgJsonInput" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const THRESHOLD = 60;
+const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|tga)$/i;
+
+const state = {
+  inputRaw:null, items:[], files:[], results:[], byName:new Map(),
+  filter:'all', selected:new Set(), destDir:null, demo:false, previews:[],
+  sourceType:null
+};
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+
+function norm(s){
+  return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+}
+function levenshtein(a,b){
+  if(a===b) return 0;
+  const m=a.length,n=b.length;
+  if(!m) return n; if(!n) return m;
+  let prev=new Array(n+1);
+  for(let j=0;j<=n;j++) prev[j]=j;
+  for(let i=1;i<=m;i++){
+    const cur=[i];
+    for(let j=1;j<=n;j++)
+      cur[j]=Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    prev=cur;
+  }
+  return prev[n];
+}
+function pairScore(a,b){
+  if(!a.length||!b.length) return 0;
+  if(a===b) return 100;
+  const la=a.length, lb=b.length;
+  if(a.includes(b)||b.includes(a)){
+    const ratio=Math.min(la,lb)/Math.max(la,lb);
+    return Math.min(99, Math.round(74+25*ratio));
+  }
+  const max=Math.max(la,lb);
+  if(max>30) return 0;
+  const d=levenshtein(a,b);
+  return Math.max(0, Math.round((1-d/max)*90));
+}
+function badPair(a,b){
+  if(!a || !b) return true;
+  if(a.includes(b) || b.includes(a)) return false;
+  return Math.abs(a.length - b.length) > 10;
+}
+function buildPath(rel){
+  const parts=String(rel||'').split('/');
+  return parts.length>1 ? `[${parts[0]}]/${parts.slice(1).join('/')}` : (parts[0]||'');
+}
+function stampNow(){
+  const d=new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+function extOf(s){
+  const m = String(s||'').split('?')[0].match(/\.(png|jpe?g|gif|webp|bmp|svg|tga)$/i);
+  return m ? m[0].toLowerCase() : '.png';
+}
+function safeName(s){
+  return String(s||'').replace(/[\\/:*?"<>|]/g,'_').trim() || 'item';
+}
+function download(text, filename, mime){
+  const blob=new Blob([text],{type:mime||'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+function toast(msg,type){
+  const icons={success:'✅',error:'⚠️',warn:'🟡',info:'ℹ️'};
+  const t=document.createElement('div');
+  t.className='toast '+(type||'info');
+  t.innerHTML=`${icons[type||'info']||''} ${msg}`;
+  $('#toasts').appendChild(t);
+  setTimeout(()=>{t.classList.add('out'); setTimeout(()=>t.remove(),380);},4200);
+}
+function tween(el,to){
+  const from=parseInt(el.dataset.v||'0',10), t0=performance.now(), dur=750;
+  (function step(t){
+    const p=Math.min(1,(t-t0)/dur);
+    el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-p,3))).toLocaleString('pt-BR');
+    if(p<1) requestAnimationFrame(step); else el.dataset.v=to;
+  })(t0);
+}
+function cleanItem(it){
+  const o={};
+  ['name','label','close','weight','stack','description'].forEach(k=>{ if(it[k]!==undefined) o[k]=it[k]; });
+  return o;
+}
+
+$('#btnFolder').addEventListener('click', ()=> $('#folderInput').click());
+$('#btnImgJson').addEventListener('click', ()=> $('#imgJsonInput').click());
+$('#dropzone').addEventListener('click', e=>{ if(!e.target.closest('button')) $('#jsonInput').click(); });
+$('#dropzone button').addEventListener('click', ()=> $('#jsonInput').click());
+$('#dropzone').addEventListener('dragover', e=>{e.preventDefault(); e.currentTarget.classList.add('drag');});
+$('#dropzone').addEventListener('dragleave', e=> e.currentTarget.classList.remove('drag'));
+$('#dropzone').addEventListener('drop', e=>{
+  e.preventDefault(); e.currentTarget.classList.remove('drag');
+  const f=e.dataTransfer.files && e.dataTransfer.files[0];
+  if(f) readInputFile(f);
+});
+$('#jsonInput').addEventListener('change', e=>{ if(e.target.files[0]) readInputFile(e.target.files[0]); e.target.value=''; });
+$('#folderInput').addEventListener('change', e=>{ collectImages(Array.from(e.target.files||[])); e.target.value=''; });
+$('#imgJsonInput').addEventListener('change', e=>{ if(e.target.files[0]) readImageManifest(e.target.files[0]); e.target.value=''; });
+
+function readInputFile(file){
+  if(!/\.json$/i.test(file.name)){ toast('Please select a .json file','error'); return; }
+  const fr=new FileReader();
+  fr.onload=()=>{
+    try{
+      const parsed=JSON.parse(fr.result);
+      const arr=Array.isArray(parsed) ? parsed : (parsed.missingImages||[]);
+      if(!arr.length) throw new Error('empty');
+      state.demo=false;
+      state.inputRaw=parsed;
+      state.items=arr.map(it=>({
+        name:String(it.name ?? it.itemName ?? '').trim(),
+        label:String(it.label ?? it.itemLabel ?? '').trim(),
+        close:it.close, weight:it.weight, stack:it.stack,
+        description:it.description ?? ''
+      })).filter(it=>it.name);
+      $('#jsonInfo').textContent=`✔ ${file.name} · ${state.items.length} items`;
+      $('#jsonInfo').classList.remove('dim');
+      toast(`File loaded: ${state.items.length} missing items`,'success');
+      maybeProcess();
+    }catch(err){ toast('Invalid JSON file or no items','error'); }
+  };
+  fr.readAsText(file);
+}
+
+function collectImages(allFiles){
+  const imgs=allFiles.filter(f=>IMG_EXT.test(f.name));
+  if(!imgs.length){ toast('No images found in the selected folder','error'); return; }
+  state.demo=false;
+  state.sourceType='folder';
+  state.files=imgs.map(f=>{
+    const base=norm(f.name.replace(/\.[^.]+$/,''));
+    return {
+      file:f, name:f.name, isUrl:false,
+      base, alt: base.replace(/^\d+/,''),
+      rel:f.webkitRelativePath||f.name
+    };
+  });
+  const root=(state.files[0].rel.split('/')[0])||'folder';
+  $('#folderInfo').textContent=`✔ ${root} · ${state.files.length} images (local folder)`;
+  $('#folderInfo').classList.remove('dim');
+  toast(`Folder loaded: ${state.files.length} images`,'success');
+  maybeProcess();
+}
+
+function readImageManifest(file){
+  if(!/\.json$/i.test(file.name)){ toast('Please select a .json file','error'); return; }
+  const fr=new FileReader();
+  fr.onload=()=>{
+    try{
+      const parsed=JSON.parse(fr.result);
+      let arr = Array.isArray(parsed)
+        ? parsed
+        : (parsed.images || parsed.files || parsed.items || parsed.list || parsed.data || null);
+      if(!Array.isArray(arr) || !arr.length) throw new Error('empty');
+
+      const entries=[];
+      for(const raw of arr){
+        if(!raw || typeof raw!=='object') continue;
+        const url=String(raw.url ?? raw.URL ?? raw.link ?? raw.src ?? raw.image ?? '').trim();
+        if(!url) continue;
+        let name=String(raw.name ?? raw.fileName ?? raw.filename ?? raw.file ?? '').trim();
+        if(!name){
+          const tail=url.split('?')[0].split('#')[0].split('/').pop();
+          name=tail||'image';
+        }
+        if(!IMG_EXT.test(name) && !IMG_EXT.test(url.split('?')[0])) continue;
+        entries.push({ name, url });
+      }
+      if(!entries.length) throw new Error('no valid entries');
+
+      state.demo=false;
+      state.sourceType='urls';
+      state.files=entries.map(e=>{
+        const base=norm(e.name.replace(/\.[^.]+$/,''));
+        return {
+          name:e.name, url:e.url, isUrl:true,
+          base, alt: base.replace(/^\d+/,''),
+          rel:e.name
+        };
+      });
+
+      $('#folderInfo').textContent=`✔ ${file.name} · ${state.files.length} image URLs`;
+      $('#folderInfo').classList.remove('dim');
+      toast(`Image URL list loaded: ${state.files.length} entries`,'success');
+      maybeProcess();
+    }catch(err){
+      console.error(err);
+      toast('Invalid image JSON — expected a list like [{"name":"x.png","url":"https://..."}]','error');
+    }
+  };
+  fr.readAsText(file);
+}
+
+function maybeProcess(){
+  if(state.items.length && state.files.length) runMatch();
+}
+
+async function runMatch(){
+  state.previews.forEach(u=>URL.revokeObjectURL(u)); state.previews=[];
+  state.selected.clear();
+  const overlay=$('#overlay'); overlay.classList.add('show');
+  state.results=state.items.map(it=>({
+    ...it, _nname:norm(it.name), _nlabel:norm(it.label),
+    found:false, similarity:0, imagePath:null, file:null, preview:null, emoji:null,
+    isUrl:false, sourceName:null
+  }));
+
+  const exact=new Map();
+  for(const f of state.files){
+    if(f.base && !exact.has(f.base)) exact.set(f.base,f);
+    if(f.alt && f.alt!==f.base && !exact.has(f.alt)) exact.set(f.alt,f);
+  }
+
+  const N=state.results.length, CHUNK=15;
+  for(let i=0;i<N;i+=CHUNK){
+    const end=Math.min(i+CHUNK,N);
+    for(let k=i;k<end;k++){
+      const it=state.results[k];
+      let best=null, bs=0;
+      const ex=exact.get(it._nname) || (it._nlabel ? exact.get(it._nlabel) : null);
+      if(ex){ best=ex; bs=100; }
+      else{
+        for(const f of state.files){
+          if(badPair(it._nname,f.base) && badPair(it._nlabel,f.base) &&
+             (!f.alt || badPair(it._nname,f.alt))) continue;
+
+          let s=pairScore(it._nname,f.base);
+          if(f.alt && f.alt!==f.base){
+            const s3=pairScore(it._nname,f.alt);
+            if(s3>s) s=s3;
+          }
+          const s2=pairScore(it._nlabel,f.base);
+          if(s2>s) s=s2;
+          if(s>bs){ bs=s; best=f; }
+          if(s===100) break;
+        }
+      }
+      if(best && bs>=THRESHOLD){
+        it.found=true; it.similarity=bs;
+        it.file=best.file||null;
+        it.isUrl=!!best.isUrl;
+        it.sourceName=best.name;
+        it.imagePath=it.isUrl ? best.url : buildPath(best.rel);
+        if(it.isUrl){
+          it.preview=best.url;
+        }else{
+          it.preview=URL.createObjectURL(best.file);
+          state.previews.push(it.preview);
+        }
+      }
+    }
+    $('#ovBar').style.width=(end/N*100)+'%';
+    $('#ovDetail').textContent=`Comparing item ${end} of ${N} with ${state.files.length} images`;
+    await new Promise(r=>setTimeout(r,0));
+  }
+  state.byName=new Map(state.results.map(r=>[r.name,r]));
+  overlay.classList.remove('show');
+  afterResults();
+}
+
+function afterResults(){
+  const total=state.results.length;
+  const found=state.results.filter(r=>r.found).length;
+  const miss=total-found;
+  const rate=total?Math.round(found/total*100):0;
+
+  $('#statsSection').classList.add('show');
+  tween($('#stTotal'),total); tween($('#stFound'),found); tween($('#stMissing'),miss); tween($('#stRate'),rate);
+  setTimeout(()=>{ $('#rateBar').style.width=rate+'%'; },80);
+
+  $('#cAll').textContent=total; $('#cFound').textContent=found; $('#cMiss').textContent=miss;
+  $('#toolbar').classList.add('show'); $('#selbar').classList.add('show');
+  $('#emptyState').style.display='none';
+
+  $('#btnExport').disabled=false;
+  $('#btnGen').disabled=false;
+  const full100=state.results.filter(r=>r.found&&r.similarity===100).length;
+  $('#genHint').innerHTML=`🎯 <b>${full100}</b> items with 100% will be removed · ${total-full100} remain`;
+  updateCopyBtn(); render();
+}
+
+function simClass(s){ return s>=100?'s100': s>=85?'shi': s>=THRESHOLD?'mid':'low'; }
+function hue(s){ let h=0; for(const c of s) h=(h*31+c.charCodeAt(0))%360; return h; }
+
+function cardHTML(r){
+  const checked=state.selected.has(r.name)?'checked':'';
+  const sel=state.selected.has(r.name)?' sel':'';
+  let thumb;
+  if(r.preview) thumb=`<img src="${esc(r.preview)}" alt="" loading="lazy">`;
+  else if(r.emoji) thumb=`<div class="ph" style="background:linear-gradient(135deg,hsl(${hue(r.name)} 55% 20%),hsl(${(hue(r.name)+50)%360} 55% 12%))">${r.emoji}</div>`;
+  else thumb=`<div class="ph" style="opacity:.45">❔</div>`;
+
+  let path;
+  if(r.found){
+    path = r.isUrl
+      ? `<p class="path" title="${esc(r.imagePath)}"><span class="src-ico">🌐</span> ${esc(r.sourceName||'')}</p>`
+      : `<p class="path" title="${esc(r.imagePath)}">📍 ${esc(r.imagePath)}</p>`;
+  }else{
+    path = `<p class="path none">No image found</p>`;
+  }
+
+  const badge = r.found && r.isUrl ? `<span class="badge-url">URL</span>` : '';
+
+  return `<article class="card ${r.found?'ok':'miss'}${sel}" data-name="${esc(r.name)}">
+    <label class="chk"><input type="checkbox" data-name="${esc(r.name)}" ${checked}></label>
+    <div class="thumb">${thumb}<span class="sim ${simClass(r.similarity)}">${r.similarity}%</span></div>
+    <h4 title="${esc(r.name)}">${esc(r.name)}</h4>
+    <p class="lbl">${esc(r.label||r.name)}</p>
+    ${path}
+    <div class="foot"><span class="st ${r.found?'ok':'no'}">${r.found?'✔ Found':'✖ Missing'}</span>${badge}</div>
+  </article>`;
+}
+
+function render(){
+  const list=state.results.filter(r=>
+    state.filter==='all'?true: state.filter==='found'?r.found:!r.found);
+  $('#grid').innerHTML=list.map(cardHTML).join('');
+}
+
+$('#tabs').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  $('#tabs').querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); state.filter=b.dataset.f; render();
+});
+
+$('#grid').addEventListener('click', e=>{
+  const card=e.target.closest('.card'); if(!card) return;
+  if(e.target.closest('.chk')) return;
+  const cb=card.querySelector('input[type=checkbox]');
+  cb.checked=!cb.checked;
+  cb.dispatchEvent(new Event('change',{bubbles:true}));
+});
+$('#grid').addEventListener('change', e=>{
+  if(!e.target.matches('input[type=checkbox]')) return;
+  const n=e.target.dataset.name;
+  if(e.target.checked) state.selected.add(n); else state.selected.delete(n);
+  const card=e.target.closest('.card'); if(card) card.classList.toggle('sel',e.target.checked);
+  updateSelUI();
+});
+
+function updateSelUI(){
+  $('#selCount').textContent=state.selected.size;
+  updateCopyBtn();
+}
+function updateCopyBtn(){
+  $('#btnCopy').disabled = !(state.selected.size>0 && state.destDir);
+}
+
+$('#btnSelAll').addEventListener('click', ()=>{
+  const visible=state.results.filter(r=>state.filter==='all'?true:state.filter==='found'?r.found:!r.found);
+  const allSel=visible.every(r=>state.selected.has(r.name));
+  visible.forEach(r=> allSel?state.selected.delete(r.name):state.selected.add(r.name));
+  render(); updateSelUI();
+});
+$('#btnSel100').addEventListener('click', ()=>{
+  const only=state.results.filter(r=>r.found&&r.similarity===100);
+  state.selected=new Set(only.map(r=>r.name));
+  render(); updateSelUI();
+  toast(`${only.length} items with 100% selected`,'info');
+});
+$('#btnSelClear').addEventListener('click', ()=>{
+  state.selected.clear(); render(); updateSelUI();
+});
+
+$('#btnExport').addEventListener('click', ()=>{
+  const found=state.results.filter(r=>r.found).length;
+  const out={
+    timestamp:new Date().toISOString(),
+    source: state.sourceType || 'unknown',
+    summary:{ total:state.results.length, found, missing:state.results.length-found },
+    results:state.results.map(r=>({
+      itemName:r.name,
+      itemLabel:r.label,
+      found:r.found,
+      source: r.found ? (r.isUrl?'url':'folder') : null,
+      imagePath: r.found ? r.imagePath : null,
+      url: r.found && r.isUrl ? r.imagePath : null,
+      similarity:r.similarity
+    }))
+  };
+  const d=new Date();
+  download(JSON.stringify(out,null,1),`image-finder-results_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`);
+  toast('Results exported successfully','success');
+});
+
+function isFull(r){ return r && r.found && r.similarity===100; }
+function genFileName(){
+  const d=new Date();
+  return `missing_images_filtered_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}.json`;
+}
+$('#btnGen').addEventListener('click', ()=>{
+  if(!state.results.length){ toast('Process the JSON and image folder first','warn'); return; }
+  const removed=state.results.filter(isFull).length;
+  $('#mRemoved').textContent=removed;
+  $('#mKept').textContent=state.results.length-removed;
+  $('#mFileName').textContent=genFileName();
+  $('#genBackdrop').classList.add('show');
+});
+$('#genCancel').addEventListener('click', ()=> $('#genBackdrop').classList.remove('show'));
+$('#genBackdrop').addEventListener('click', e=>{ if(e.target===e.currentTarget) e.currentTarget.classList.remove('show'); });
+$('#genOk').addEventListener('click', ()=>{
+  const keptItems=state.items.filter(it=> !isFull(state.byName.get(it.name))).map(cleanItem);
+  const removed=state.items.length-keptItems.length;
+  const out={ timestamp:stampNow(), missingCount:keptItems.length };
+  if(state.inputRaw && state.inputRaw.totalItems!=null) out.totalItems=state.inputRaw.totalItems;
+  out.missingImages=keptItems;
+  download(JSON.stringify(out,null,1),genFileName());
+  $('#genBackdrop').classList.remove('show');
+  toast(`New file generated: <b>${removed}</b> 100% items removed · <b>${keptItems.length}</b> remain`,'success');
+});
+
+$('#btnDest').addEventListener('click', async ()=>{
+  if(!window.showDirectoryPicker){ toast('Your browser does not support destination folder selection (use Chrome/Edge)','error'); return; }
+  try{
+    state.destDir=await window.showDirectoryPicker({mode:'readwrite'});
+    $('#destName').textContent='✔ '+state.destDir.name;
+    updateCopyBtn();
+  }catch(err){}
+});
+
+$('#btnCopy').addEventListener('click', async ()=>{
+  const items=state.results.filter(r=>state.selected.has(r.name)&&r.found&&(r.file||r.url));
+  if(!state.destDir){ toast('Select the destination folder first','warn'); return; }
+  if(!items.length){ toast('No item with a real image in the selection'+(state.demo?' (demo mode)':''),'warn'); return; }
+
+  const prog=$('#copyProg'); prog.classList.add('show');
+  $('#btnCopy').disabled=true;
+  let i=0, ok=0, fail=0;
+
+  for(const r of items){
+    try{
+      let blob;
+      if(r.file){
+        blob = r.file;
+      }else{
+        const res = await fetch(r.url, { mode:'cors', cache:'no-store' });
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        blob = await res.blob();
+      }
+
+      const ext = extOf(r.imagePath || r.sourceName || (r.file && r.file.name) || '');
+      const newFileName = safeName(r.name) + ext;
+
+      const fh = await state.destDir.getFileHandle(newFileName, {create: true});
+      const w = await fh.createWritable();
+      await w.write(blob);
+      await w.close();
+      ok++;
+    }catch(err){
+      console.error('Copy error:', r.name, err);
+      fail++;
+    }
+    i++;
+    $('#copyBar').style.width=(i/items.length*100)+'%';
+    $('#copyText').textContent=`Copying ${i}/${items.length}...`;
+    if(i%5===0) await new Promise(res=>setTimeout(res,0));
+  }
+
+  if(fail===0){
+    toast(`Copy completed: ${ok}/${items.length} images renamed to item names`,'success');
+  }else{
+    toast(`Copy finished: <b>${ok}</b> saved · <b>${fail}</b> failed (CORS/network). Try the Export Results fallback.`,'warn');
+  }
+  setTimeout(()=>prog.classList.remove('show'),1400);
+  updateCopyBtn();
+});
+
+const DEMO=[
+  ['weed_brick','Weed Brick',100,'[Pictures_INV_Artwork]/DRUG/weed_brick.png','🌿',2000,true,''],
+  ['jerry_can','Jerrycan',100,'[Pictures_INV_Artwork]/0-Base QBcore/jerry_can.png','⛽',3000,true,''],
+  ['steel','Steel',100,'[Pictures_INV_Artwork]/0-Base QBcore/steel.png','🔩',100,true,''],
+  ['rolling_paper','Rolling Paper',100,'[Pictures_INV_Artwork]/DRUG/rolling_paper.png','📜',0,true,''],
+  ['toaster','Toaster',100,'[Pictures_INV_Artwork]/jeweler n pawn/toaster.png','🍞',5000,true,''],
+  ['microscope','Microscope',80,'[Pictures_INV_Artwork]/electronic and use/Mic.PNG','🔬',1,false,'Make small things big'],
+  ['neon_kit','Neon Kit',67,'[Pictures_INV_Artwork]/clean_kit.png','💡',1,true,''],
+  ['camp_chair_plaid','Camp chair (plaid)',80,'[Pictures_INV_Artwork]/jeweler n pawn/cam.PNG','🪑',1,false,'A lightweight, collapsible chair'],
+  ['ramp4','Metal Ramp (Large)',0,null,null,'🛠️',1,false,'A large metal ramp with a moderate incline'],
+  ['meshfence3','Mesh Fence Large',0,null,null,'🚧',1,false,'A large mesh construction fence'],
+  ['at_skin_sessanta','Sessanta Weapon Kit',0,null,null,'🎨',50,true,''],
+  ['skateramp','Skate ramp',0,null,null,'🛹',1,false,'A skate ramp'],
+  ['trafficlight','Traffic Light',0,null,null,'🚦',1,false,'A deployable traffic control device'],
+  ['fixtool','Repair Tools',0,null,null,'🔧',2,true,'']
+];
+$('#btnDemo').addEventListener('click', ()=>{
+  state.demo=true; state.selected.clear(); state.sourceType='demo';
+  state.files=[]; state.destDir=null; $('#destName').textContent='';
+  state.inputRaw={ totalItems:20 };
+  state.items=DEMO.map(d=>({ name:d[0],label:d[1],close:true,weight:d[5],stack:d[6],description:d[7] }));
+  state.results=DEMO.map(d=>({
+    name:d[0], label:d[1], close:true, weight:d[5], stack:d[6], description:d[7],
+    found:d[2]>=THRESHOLD, similarity:d[2], imagePath:d[3], file:null, preview:null, emoji:d[4],
+    isUrl:false, sourceName:d[3] ? d[3].split('/').pop() : null
+  }));
+  state.byName=new Map(state.results.map(r=>[r.name,r]));
+  $('#jsonInfo').textContent='✔ example (14 missing items)'; $('#jsonInfo').classList.remove('dim');
+  $('#folderInfo').textContent='✔ Pictures_INV_Artwork (simulated)'; $('#folderInfo').classList.remove('dim');
+  toast('Demo loaded — test the "Generate JSON without 100%" option','info');
+  afterResults();
+});
+</script>
+</body>
+</html>

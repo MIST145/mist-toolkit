@@ -1,0 +1,187 @@
+# MIST // Toolkit (Electron)
+
+Aplicação desktop Windows que empacota as 5 ferramentas do `MIST // Toolkit` original (File Scanner, List Converter, Renamer, Weight Editor, Image Finder) e acrescenta **gestão completa de categorias**: criar, editar, eliminar e reordenar, com categorias de **HTML local** ou de **link externo**.
+
+O visual, as fontes (Orbitron / Share Tech Mono), as cores e o isolamento de cada ferramenta num `<iframe>` próprio foram mantidos exatamente como no HTML original. O `SHIM` de clipboard continua a ser injetado em cada iframe.
+
+```
+Instalador pronto: dist\MIST-Toolkit-Setup-1.0.0.exe
+```
+
+---
+
+## Requisitos
+
+- **Windows 10/11 (x64)** para correr o instalador.
+- **Node.js 20+** para desenvolvimento e build.
+
+## Correr em desenvolvimento
+
+```bash
+npm install
+npm start
+```
+
+## Gerar o instalador Windows
+
+```bash
+npm run build:win
+# → dist/MIST-Toolkit-Setup-1.0.0.exe
+```
+
+- Em **Windows** funciona tal e qual.
+- Em **Linux** o `electron-builder` precisa de **wine32** (`dpkg --add-architecture i386 && apt-get install wine32`) para gerar o NSIS.
+- Alternativa sem máquina Windows: o workflow `.github/workflows/build-release.yml` compila num runner `windows-latest` e publica o `.exe` nos Releases (ver abaixo).
+
+---
+
+## Onde ficam os dados
+
+Tudo em `app.getPath('userData')`, que no Windows é `%APPDATA%\MIST Toolkit\`:
+
+```
+%APPDATA%\MIST Toolkit\
+├── categories.json          # a lista de categorias e a ordem
+└── html\
+    ├── scanner.html         # extraído do HTML original no 1.º arranque
+    ├── converter.html
+    ├── renamer.html
+    ├── weight-editor.html
+    ├── image-finder.html
+    └── <os teus ficheiros .html e os colados pelo formulário>
+```
+
+No primeiro arranque, se `categories.json` não existir, as 5 categorias originais são semeadas a partir de `resources/seed/` (não são código fixo: passam a ser dados que podes editar e apagar).
+
+Para abrir a pasta sem procurar: **Ficheiro → Abrir pasta de dados**.
+
+---
+
+## Gerir categorias
+
+Três caminhos, todos para o **mesmo** formulário:
+
+| Onde | Ação |
+|---|---|
+| Sidebar | botão `+` (Nova categoria) |
+| Sidebar | ícones de lápis / caixote que aparecem ao passar o rato sobre um item |
+| Menu nativo | **Categorias → Nova / Editar selecionada / Eliminar selecionada** (`Ctrl+N`, `Ctrl+E`) |
+
+- **Reordenar**: arrasta um item na sidebar. A nova ordem é gravada imediatamente em `categories.json`.
+- **Atalhos**: `Alt+1` … `Alt+9` seguem a ordem atual da sidebar e funcionam mesmo com o foco dentro da ferramenta ou do webview.
+- As 5 categorias originais são editáveis e elimináveis como qualquer outra.
+
+### Tipos de categoria
+
+**HTML local** — duas origens no formulário:
+1. *Colar código*: colas o HTML completo num `<textarea>`; ao guardar é escrito um novo ficheiro em `html/`.
+2. *Ficheiro existente*: abre o explorador nativo do Windows já dentro da pasta `html/` e escolhe um `.html` que lá tenhas posto.
+
+Cada categoria HTML corre isolada no seu `<iframe srcdoc>` (com o shim de clipboard injetado), exatamente como no original.
+
+**Link externo** — colas um URL `http(s)://` e a página abre **dentro da aplicação** num `<webview>` dedicado àquela categoria (nunca no browser do sistema). Se a página falhar, aparece um cartão com "Tentar de novo" e "Editar categoria".
+
+Cada categoria tem ainda `title`, `subtitle` e `icon` (SVG opcional, sanitizado — sem `<script>`, sem atributos `on*`, sem `javascript:`).
+
+---
+
+## Estrutura
+
+```
+mist-toolkit/
+├── package.json
+├── electron-builder.yml
+├── build/icon.ico                # ícone placeholder gerado (MIST)
+├── resources/seed/
+│   ├── categories.json           # as 5 categorias iniciais
+│   └── html/*.html               # as 5 ferramentas extraídas do HTML original
+├── src/
+│   ├── main/
+│   │   ├── main.js               # janela, segurança, ciclo de vida
+│   │   ├── menu.js               # menu nativo
+│   │   ├── categories-store.js   # JSON + pasta html/, escrita atómica
+│   │   ├── ipc-handlers.js       # todos os canais IPC, validados
+│   │   └── shortcuts.js          # Alt+1..9 (mesmo dentro de iframe/webview)
+│   ├── preload/preload.js        # contextBridge → window.mist
+│   └── renderer/
+│       ├── index.html
+│       ├── renderer.js
+│       └── style.css             # CSS original + adições do CRUD
+├── test/smoke.js                 # 22 verificações end-to-end
+├── scripts/publish-github.js     # repo + build + release com o .exe
+└── .github/workflows/build-release.yml
+```
+
+### Canais IPC
+
+| Canal | Função |
+|---|---|
+| `categories:list` | listar categorias |
+| `categories:save` | criar/editar (grava JSON e escreve o `.html` colado, se aplicável) |
+| `categories:delete` | eliminar (+ o `.html` associado, se já ninguém o usar) |
+| `categories:reorder` | gravar a nova ordem do drag-and-drop |
+| `dialog:pick-html-file` | explorador nativo restrito a `html/` |
+| `fs:read-html` | ler o `.html` de uma categoria para injetar no iframe |
+| `app:open-data-folder` | abrir a pasta de dados |
+
+---
+
+## Segurança
+
+- `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webviewTag: true`.
+- Nenhum `fs`/Node no renderer: só `window.mist` via `contextBridge`.
+- Todas as entradas IPC são validadas no main: títulos, tipos, URLs (`http`/`https` apenas), tamanho máximo do HTML (8 MB), ícones sanitizados.
+- Caminhos de ficheiros resolvidos e limitados à pasta `html/` (sem `..`, sem absolutos, só `.html`/`.htm`).
+- Webviews sem `preload` e sem Node; navegação para fora do ficheiro local é bloqueada.
+- O token do GitHub nunca é escrito no código, no repositório ou nos logs.
+
+---
+
+## Publicar no GitHub (repositório + release com o `.exe`)
+
+1. Cria um Personal Access Token com scope `repo`.
+2. Guarda-o como secret `GITHUB_TOKEN` (no Replit: *Tools → Secrets*; localmente: variável de ambiente).
+3. Corre:
+
+```bash
+npm run publish:github
+# ou, reutilizando um .exe já compilado:
+npm run publish:github -- --skip-build
+# ou, sem fazer push do código:
+npm run publish:github -- --no-push
+```
+
+O script valida o token, cria o repositório `mist-toolkit` (se não existir), faz push da branch `main`, compila com `electron-builder --win`, cria a release `v<versão>` e anexa o `.exe`. Cada passo falha com mensagem explícita (token inválido, repo existente, build falhado, upload falhado).
+
+Variáveis opcionais: `GITHUB_OWNER`, `GITHUB_REPO`, `RELEASE_TAG`, `RELEASE_NAME`.
+
+### Releases automáticas futuras
+
+`.github/workflows/build-release.yml` compila em `windows-latest` e publica o `.exe` sempre que criares uma tag `v*`:
+
+```bash
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+Também pode ser lançado à mão (workflow_dispatch) indicando a tag.
+
+---
+
+## Testes
+
+```bash
+# Linux headless
+xvfb-run -a npx electron --no-sandbox test/smoke.js
+# Windows
+npx electron test/smoke.js
+```
+
+O smoke test arranca o renderer num `userData` temporário e verifica 22 pontos: API do preload, seed das 5 categorias, sidebar, iframe carregado com o título certo, `Alt+2`, menu nativo a abrir o formulário, criação de categoria HTML (ficheiro escrito em `html/`), `fs:read-html`, reorder, eliminação (+ ficheiro apagado), rejeição de `javascript:` em links, criação de categoria Link com webview a abrir `example.com`, e o `categories.json` final.
+
+---
+
+## Notas
+
+- Sem auto-update: instalador NSIS simples (`oneClick: false`, escolha de pasta, atalhos no ambiente de trabalho e menu Iniciar).
+- O instalador não está assinado digitalmente; o Windows SmartScreen vai avisar na primeira execução.
+- O ícone é um placeholder gerado (`build/icon.ico` e `build/icon.png`); substitui ambos para usar o teu.

@@ -1,0 +1,22 @@
+{
+  "name": "mist-toolkit",
+  "productName": "MIST Toolkit",
+  "version": "1.0.0",
+  "description": "MIST // Toolkit - desktop toolkit (FiveM asset helpers) with editable categories",
+  "main": "src/main/main.js",
+  "author": {
+    "name": "mistsd"
+  },
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build:win": "electron-builder --win --x64",
+    "publish:github": "node scripts/publish-github.js"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}

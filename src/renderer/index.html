@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: https: http: 'unsafe-inline'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; frame-src 'self' data: blob: https: http:;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIST // Toolkit</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<aside class="sb" aria-label="Ferramentas">
+  <div class="brand"><div class="logo">M</div><b>MIST<i>://</i>KIT</b></div>
+  <nav class="nav" id="nav"></nav>
+  <button class="add" id="addBtn" type="button" title="Nova categoria (Ctrl+N)">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    <span class="lbl">Nova categoria</span>
+  </button>
+  <div class="foot" id="foot">ALT+1 …</div>
+</aside>
+
+<main id="main">
+  <div class="empty" id="empty" hidden>
+    <div class="empty-logo">MIST<span>://</span>KIT</div>
+    <p>Sem categorias. Cria a primeira para começar.</p>
+    <button class="btn" id="emptyAdd" type="button">Nova categoria</button>
+  </div>
+</main>
+
+<!-- ── formulário criar/editar ── -->
+<div class="overlay" id="overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <header class="modal-h">
+      <h2 id="modalTitle">Nova categoria</h2>
+      <button class="x" id="modalClose" type="button" aria-label="Fechar">✕</button>
+    </header>
+
+    <div class="modal-b">
+      <label class="fld">
+        <span>Título *</span>
+        <input id="fTitle" type="text" maxlength="80" autocomplete="off" placeholder="Ex.: File Scanner">
+      </label>
+
+      <label class="fld">
+        <span>Subtítulo</span>
+        <input id="fSub" type="text" maxlength="80" autocomplete="off" placeholder="Ex.: ytyp · ydr · names · peds">
+      </label>
+
+      <div class="fld">
+        <span>Tipo</span>
+        <div class="seg" id="typeSeg" role="radiogroup" aria-label="Tipo de categoria">
+          <button type="button" class="seg-b on" data-type="html" role="radio" aria-checked="true">HTML local</button>
+          <button type="button" class="seg-b" data-type="link" role="radio" aria-checked="false">Link externo</button>
+        </div>
+      </div>
+
+      <div id="htmlFields">
+        <div class="fld">
+          <span>Origem do HTML</span>
+          <div class="seg seg2" id="srcSeg" role="radiogroup" aria-label="Origem do HTML">
+            <button type="button" class="seg-b on" data-src="paste" role="radio" aria-checked="true">Colar código</button>
+            <button type="button" class="seg-b" data-src="file" role="radio" aria-checked="false">Ficheiro existente</button>
+          </div>
+        </div>
+
+        <label class="fld" id="pasteWrap">
+          <span>Código HTML *</span>
+          <textarea id="fHtml" rows="8" spellcheck="false" placeholder="&lt;!DOCTYPE html&gt; …"></textarea>
+        </label>
+
+        <div class="fld" id="fileWrap" hidden>
+          <span>Ficheiro dentro da pasta html/</span>
+          <div class="row">
+            <input id="fPath" type="text" readonly placeholder="nenhum ficheiro escolhido">
+            <button class="btn sm" id="fPick" type="button">Escolher…</button>
+          </div>
+          <small class="hint" id="pathHint">Os ficheiros vivem em <code>userData/html/</code>. Abre com Ficheiro → Abrir pasta de dados.</small>
+        </div>
+      </div>
+
+      <label class="fld" id="linkFields" hidden>
+        <span>URL *</span>
+        <input id="fUrl" type="text" spellcheck="false" autocomplete="off" placeholder="https://exemplo.com">
+        <small class="hint">Abre dentro da app, num <code>&lt;webview&gt;</code> próprio.</small>
+      </label>
+
+      <label class="fld">
+        <span>Ícone (SVG, opcional)</span>
+        <textarea id="fIcon" rows="3" spellcheck="false" placeholder="&lt;svg viewBox=&quot;0 0 24 24&quot;&gt;…&lt;/svg&gt;"></textarea>
+      </label>
+
+      <p class="err" id="fErr" hidden></p>
+    </div>
+
+    <footer class="modal-f">
+      <button class="btn ghost" id="modalCancel" type="button">Cancelar</button>
+      <button class="btn" id="modalSave" type="button">Guardar</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ── confirmação de eliminação ── -->
+<div class="overlay" id="confirmOverlay" hidden>
+  <div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <header class="modal-h">
+      <h2 id="confirmTitle">Eliminar categoria</h2>
+      <button class="x" id="confirmClose" type="button" aria-label="Fechar">✕</button>
+    </header>
+    <div class="modal-b">
+      <p id="confirmText" class="confirm-text"></p>
+    </div>
+    <footer class="modal-f">
+      <button class="btn ghost" id="confirmCancel" type="button">Cancelar</button>
+      <button class="btn danger" id="confirmOk" type="button">Eliminar</button>
+    </footer>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MODEL://LIST_CONVERTER v3 · MIST</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#05080d;--panel:#0a1119;--panel2:#0d1722;--line:#12304a;--cyan:#00e5ff;--blue:#007bff;--green:#00ff9c;--red:#ff3860;--text:#c9e8f2;--dim:#5d7f92;--mono:'Share Tech Mono','JetBrains Mono',Consolas,'Courier New',monospace;--head:'Orbitron','Share Tech Mono',sans-serif;}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:14px}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(0,229,255,.035) 0,rgba(0,229,255,.035) 1px,transparent 1px,transparent 3px);}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 18px 60px}
+header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:20px;border-bottom:1px solid var(--line);padding-bottom:14px}
+h1{margin:0;font-family:var(--head);font-weight:800;font-size:22px;letter-spacing:3px;color:var(--cyan);text-shadow:0 0 12px rgba(0,229,255,.45)}
+h1 span{color:var(--blue)}
+.sub{color:var(--dim);font-size:12px;letter-spacing:1px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);padding:14px;position:relative}
+.panel::before{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;border-left:2px solid var(--cyan);border-top:2px solid var(--cyan)}
+.panel h2{margin:0 0 10px;font-family:var(--head);font-size:12px;letter-spacing:2px;color:var(--cyan);font-weight:600}
+.full{grid-column:1/-1}
+textarea,input[type=text],select{width:100%;background:#060b11;border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:13px;padding:7px 9px;outline:none;border-radius:0}
+textarea{resize:vertical;min-height:190px;line-height:1.5;white-space:pre}
+textarea:focus,input[type=text]:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(0,229,255,.25)}
+button{background:transparent;border:1px solid var(--cyan);color:var(--cyan);font-family:var(--mono);font-size:13px;padding:7px 14px;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:.12s}
+button:hover{background:var(--cyan);color:#001018}
+button.alt{border-color:var(--blue);color:#5aa8ff}
+button.alt:hover{background:var(--blue);color:#fff}
+button.ok{border-color:var(--green);color:var(--green)}
+button.ok:hover{background:var(--green);color:#00140b}
+button.danger{border-color:var(--red);color:var(--red)}
+button.danger:hover{background:var(--red);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.seg{display:inline-flex;border:1px solid var(--line)}
+.seg button{border:0;border-right:1px solid var(--line);color:var(--dim);padding:8px 18px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--cyan);color:#001018}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label.f{display:block;font-size:11px;color:var(--dim);letter-spacing:1px;margin-bottom:4px;text-transform:uppercase}
+.chk{display:inline-flex;align-items:center;gap:6px;color:var(--text);font-size:12px;cursor:pointer;user-select:none}
+input[type=checkbox]{accent-color:var(--cyan);width:15px;height:15px;cursor:pointer}
+.tablewrap{max-height:460px;overflow:auto;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:var(--panel2);color:var(--cyan);font-size:11px;letter-spacing:1px;text-align:left;padding:8px;border-bottom:1px solid var(--line);z-index:2}
+td{padding:4px 6px;border-bottom:1px solid #0e1d2b}
+td input[type=text]{padding:5px 7px;font-size:12px}
+tr.sel td{background:rgba(0,229,255,.06)}
+td.n{color:var(--dim);width:44px;text-align:right}
+td.c{width:34px;text-align:center}
+.x{padding:2px 8px;font-size:12px}
+.stat{color:var(--dim);font-size:12px}
+.stat b{color:var(--green);font-weight:400}
+.empty{padding:26px;text-align:center;color:var(--dim)}
+#out{min-height:220px;color:var(--green)}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--panel2);border:1px solid var(--cyan);color:var(--cyan);padding:10px 16px;opacity:0;transform:translateY(10px);transition:.2s;z-index:60;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.hint{color:var(--dim);font-size:12px;margin-top:8px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MODEL<span>://</span>LIST_CONVERTER</h1>
+    <div class="sub">LIST &rarr; LUA ENTRIES &middot; VEHICLES / PROPS</div>
+  </header>
+  <div class="grid">
+    <div class="panel">
+      <h2>01 // INPUT</h2>
+      <textarea id="in" spellcheck="false" placeholder='"gg_batera",&#10;"gg_flipper",&#10;"gg_pontodigital",'></textarea>
+      <div class="hint">Accepts lines with quotes and commas, simple names separated by line/comma, or already converted entries (<code>model = "..."</code>). Lines <code>-- name</code> define the group of the following models (Vehicles and Props).</div>
+    </div>
+    <div class="panel">
+      <h2>02 // MODE &amp; DEFAULTS</h2>
+      <div class="seg" id="modeSeg">
+        <button data-mode="vehicles" class="on">Vehicles</button>
+        <button data-mode="props">Props</button>
+      </div>
+      <div class="fields" style="margin-top:14px">
+        <div id="dBrandWrap">
+          <label class="f">Brand</label>
+          <input type="text" id="dBrand" value="VIP">
+        </div>
+        <div>
+          <label class="f">Group</label>
+          <input type="text" id="dGroup" list="groups" value="super">
+        </div>
+        <div>
+          <label class="f">Initial Label</label>
+          <select id="dLabel">
+            <option value="model">Same as model</option>
+            <option value="title">Title Case (no _)</option>
+            <option value="upper">UPPERCASE</option>
+            <option value="lower">lowercase</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="dDedupe" checked> Remove duplicates</label>
+        <label class="chk" id="dCommentWrap" title="Lines '-- name' define the group of the following models"><input type="checkbox" id="dComment" checked> Use comment (-- name) as group</label>
+      </div>
+      <div class="row">
+        <button id="btnConvert">Convert</button>
+        <button id="btnAppend" class="alt">Append to list</button>
+        <button id="btnClear" class="danger">Clear all</button>
+      </div>
+      <datalist id="groups"></datalist>
+    </div>
+    <div class="panel full">
+      <h2>03 // EDIT</h2>
+      <div class="row" style="margin-top:0"><span class="stat" id="stat"></span></div>
+      <div class="fields" style="margin-top:12px">
+        <div id="bBrandWrap">
+          <label class="f">Brand <label class="chk" style="margin-left:6px"><input type="checkbox" id="bBrandOn" checked> apply</label></label>
+          <input type="text" id="bBrand" value="VIP">
+        </div>
+        <div>
+          <label class="f">Group <label class="chk" style="margin-left:6px"><input type="checkbox" id="bGroupOn" checked> apply</label></label>
+          <input type="text" id="bGroup" list="groups" value="super">
+        </div>
+        <div>
+          <label class="f">Label</label>
+          <select id="bLabelMode">
+            <option value="keep">Keep</option>
+            <option value="model">Same as model</option>
+            <option value="title">Title Case (no _)</option>
+            <option value="upper">UPPERCASE</option>
+            <option value="lower">lowercase</option>
+            <option value="prefix">Add prefix</option>
+            <option value="suffix">Add suffix</option>
+            <option value="strip">Remove prefix (text below)</option>
+          </select>
+        </div>
+        <div>
+          <label class="f">Text (prefix/suffix)</label>
+          <input type="text" id="bText" placeholder="ex: gg_">
+        </div>
+      </div>
+      <div class="row">
+        <button id="btnApplySel" class="ok">Apply to selected</button>
+        <button id="btnApplyAll" class="alt">Apply to all</button>
+        <button id="btnSelAll">Select all</button>
+        <button id="btnSelNone">Clear selection</button>
+        <button id="btnDelSel" class="danger">Delete selected</button>
+      </div>
+      <div class="tablewrap" style="margin-top:12px">
+        <table>
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="empty">No items. Paste the list and click Convert.</div>
+      </div>
+    </div>
+    <div class="panel full">
+      <h2>04 // OUTPUT</h2>
+      <textarea id="out" spellcheck="false" readonly></textarea>
+      <div class="row">
+        <button id="btnCopy" class="ok">Copy</button>
+        <button id="btnDown" class="alt">Download .lua</button>
+        <label class="chk"><input type="checkbox" id="oOnlySel"> Only selected</label>
+        <label class="chk"><input type="checkbox" id="oSort"> Sort A-Z</label>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const GV = ['compacts','sedans','suvs','coupes','muscle','sportsclassics','sports','super','motorcycles','offroad','industrial','utility','vans','cycles','boats','helicopters','planes','service','emergency','military','commercial','openwheel'];
+const GP = ['storage','furniture','decoration','electronics','kitchen','outdoor','construction','vehicles','weapons','clothing','food','misc'];
+const state = { mode: 'vehicles', items: [], sel: new Set(), uid: 0 };
+const defaults = { brand: 'VIP', gv: 'super', gp: 'storage' };
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function luaDq(s) { return String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"'); }
+function luaSq(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); }
+function titleCase(s) { return s.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, c => c.toUpperCase()); }
+function makeLabel(model, mode) { if (mode === 'title') return titleCase(model); if (mode === 'upper') return model.toUpperCase(); if (mode === 'lower') return model.toLowerCase(); return model; }
+function groupKey() { return state.mode === 'vehicles' ? 'gv' : 'gp'; }
+function parseEntries(text, useComment) {
+  const out = []; let group = null;
+  const lines = text.split(/\r?\n/);
+  const hasModelEq = /model\s*=/.test(text);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^--/.test(line)) {
+      if (useComment) { const g = line.replace(/^--+\s*/, '').trim(); if (g) group = g; }
+      continue;
+    }
+    let found = [];
+    if (hasModelEq) {
+      for (const m of line.matchAll(/model\s*=\s*["']([^"']+)["']/g)) found.push(m[1]);
+    } else if (/["'`]/.test(line)) {
+      for (const m of line.matchAll(/["'`]([^"'`\n]+)["'`]/g)) found.push(m[1]);
+    } else {
+      found = line.split(/[\s,;{}\[\]]+/);
+    }
+    for (const f of found) { const model = f.trim(); if (model) out.push({ model, group }); }
+  }
+  return out;
+}
+function convert(replace) {
+  const useComment = $('#dComment').checked;
+  let entries = parseEntries($('#in').value, useComment);
+  if (!entries.length) { toast('Empty list'); return; }
+  if (replace) { state.items = []; state.sel.clear(); }
+  if ($('#dDedupe').checked) {
+    const have = new Set(state.items.map(i => i.model));
+    entries = entries.filter(e => !have.has(e.model) && have.add(e.model));
+  }
+  const lm = $('#dLabel').value;
+  defaults.brand = $('#dBrand').value;
+  defaults[groupKey()] = $('#dGroup').value;
+  for (const e of entries) {
+    state.items.push({
+      id: ++state.uid, model: e.model, label: makeLabel(e.model, lm),
+      brand: defaults.brand,
+      gv: (useComment && e.group) ? e.group : defaults.gv,
+      gp: (useComment && e.group) ? e.group : defaults.gp
+    });
+  }
+  render(); toast(entries.length + ' items added');
+}
+function render() {
+  const veh = state.mode === 'vehicles';
+  const gk = groupKey();
+  const allOn = state.items.length && state.items.every(i => state.sel.has(i.id));
+  $('#thead').innerHTML = '<tr><th class="c"><input type="checkbox" id="ckAll"' + (allOn ? ' checked' : '') + '></th><th>#</th><th>MODEL</th><th>LABEL</th>' + (veh ? '<th>BRAND</th>' : '') + '<th>GROUP</th><th></th></tr>';
+  $('#tbody').innerHTML = state.items.map((it, idx) =>
+    '<tr data-id="' + it.id + '"' + (state.sel.has(it.id) ? ' class="sel"' : '') + '>' +
+    '<td class="c"><input type="checkbox" class="ck"' + (state.sel.has(it.id) ? ' checked' : '') + '></td>' +
+    '<td class="n">' + (idx + 1) + '</td>' +
+    '<td><input type="text" data-f="model" value="' + esc(it.model) + '"></td>' +
+    '<td><input type="text" data-f="label" value="' + esc(it.label) + '"></td>' +
+    (veh ? '<td><input type="text" data-f="brand" value="' + esc(it.brand) + '"></td>' : '') +
+    '<td><input type="text" data-f="' + gk + '" list="groups" value="' + esc(it[gk]) + '"></td>' +
+    '<td><button class="x danger" data-del="1">&times;</button></td></tr>'
+  ).join('');
+  $('#empty').style.display = state.items.length ? 'none' : 'block';
+  $('#dBrandWrap').style.display = veh ? '' : 'none';
+  $('#bBrandWrap').style.display = veh ? '' : 'none';
+  $('#groups').innerHTML = (veh ? GV : GP).map(g => '<option value="' + g + '">').join('');
+  updateStat(); generate();
+}
+function updateStat() { $('#stat').innerHTML = 'Items: <b>' + state.items.length + '</b> &nbsp;|&nbsp; Selected: <b>' + state.sel.size + '</b>'; }
+function line(it) {
+  const m = luaDq(it.model), l = luaDq(it.label);
+  if (state.mode === 'vehicles') {
+    return '        { model = "' + m + '", label = "' + l + "\", brand = '" + luaSq(it.brand) + "', group = '" + luaSq(it.gv) + "'  },";
+  }
+  return '        { model = "' + m + '", label = "' + l + "\", group = '" + luaSq(it.gp) + "' },";
+}
+function generate() {
+  let list = state.items.slice();
+  if ($('#oOnlySel').checked) list = list.filter(i => state.sel.has(i.id));
+  if ($('#oSort').checked) list.sort((a, b) => a.model.localeCompare(b.model));
+  $('#out').value = list.map(line).join('\n');
+}
+function applyBulk(scope) {
+  const targets = scope === 'all' ? state.items : state.items.filter(i => state.sel.has(i.id));
+  if (!targets.length) { toast('No items selected'); return; }
+  const veh = state.mode === 'vehicles';
+  const gk = groupKey();
+  const doBrand = veh && $('#bBrandOn').checked;
+  const doGroup = $('#bGroupOn').checked;
+  const lm = $('#bLabelMode').value;
+  const txt = $('#bText').value;
+  for (const it of targets) {
+    if (doBrand) it.brand = $('#bBrand').value;
+    if (doGroup) it[gk] = $('#bGroup').value;
+    if (lm === 'model' || lm === 'title' || lm === 'upper' || lm === 'lower') it.label = makeLabel(it.model, lm);
+    else if (lm === 'prefix') it.label = txt + it.label;
+    else if (lm === 'suffix') it.label = it.label + txt;
+    else if (lm === 'strip' && txt && it.label.startsWith(txt)) it.label = it.label.slice(txt.length);
+  }
+  render(); toast('Applied to ' + targets.length + ' items');
+}
+function setMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('#dGroup').value = defaults[groupKey()];
+  $('#bGroup').value = defaults[groupKey()];
+  render();
+}
+$('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
+$('#dBrand').addEventListener('input', e => { defaults.brand = e.target.value; $('#bBrand').value = e.target.value; });
+$('#dGroup').addEventListener('input', e => { defaults[groupKey()] = e.target.value; $('#bGroup').value = e.target.value; });
+$('#btnConvert').addEventListener('click', () => convert(true));
+$('#btnAppend').addEventListener('click', () => convert(false));
+$('#btnClear').addEventListener('click', () => { state.items = []; state.sel.clear(); $('#in').value = ''; render(); });
+$('#btnApplySel').addEventListener('click', () => applyBulk('sel'));
+$('#btnApplyAll').addEventListener('click', () => applyBulk('all'));
+$('#btnSelAll').addEventListener('click', () => { state.items.forEach(i => state.sel.add(i.id)); render(); });
+$('#btnSelNone').addEventListener('click', () => { state.sel.clear(); render(); });
+$('#btnDelSel').addEventListener('click', () => {
+  if (!state.sel.size) { toast('No items selected'); return; }
+  const n = state.sel.size;
+  state.items = state.items.filter(i => !state.sel.has(i.id));
+  state.sel.clear(); render(); toast(n + ' items deleted');
+});
+$('#oOnlySel').addEventListener('change', generate);
+$('#oSort').addEventListener('change', generate);
+$('#thead').addEventListener('change', e => {
+  if (e.target.id !== 'ckAll') return;
+  if (e.target.checked) state.items.forEach(i => state.sel.add(i.id));
+  else state.sel.clear();
+  render();
+});
+let lastIdx = -1;
+$('#tbody').addEventListener('click', e => {
+  const tr = e.target.closest('tr'); if (!tr) return;
+  const id = +tr.dataset.id;
+  if (e.target.dataset.del) { state.items = state.items.filter(i => i.id !== id); state.sel.delete(id); render(); return; }
+  if (e.target.classList.contains('ck')) {
+    const idx = state.items.findIndex(i => i.id === id);
+    if (e.shiftKey && lastIdx > -1) {
+      const [a, b] = [Math.min(lastIdx, idx), Math.max(lastIdx, idx)];
+      for (let k = a; k <= b; k++) state.sel.add(state.items[k].id);
+    } else if (e.target.checked) state.sel.add(id);
+    else state.sel.delete(id);
+    lastIdx = idx; render();
+  }
+});
+$('#tbody').addEventListener('input', e => {
+  const f = e.target.dataset.f;
+  const tr = e.target.closest('tr'); if (!f || !tr) return;
+  const it = state.items.find(i => i.id === +tr.dataset.id);
+  if (it) { it[f] = e.target.value; generate(); }
+});
+$('#btnCopy').addEventListener('click', async () => {
+  const v = $('#out').value; if (!v) { toast('Nothing to copy'); return; }
+  try { await navigator.clipboard.writeText(v); } catch (err) { $('#out').select(); document.execCommand('copy'); }
+  toast('Copied');
+});
+$('#btnDown').addEventListener('click', () => {
+  const v = $('#out').value; if (!v) { toast('Nothing to download'); return; }
+  const blob = new Blob([v + '\n'], { type: 'text/plain' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = state.mode + '.lua'; a.click(); URL.revokeObjectURL(a.href);
+});
+setMode('vehicles');
+</script>
+</body>
+</html>

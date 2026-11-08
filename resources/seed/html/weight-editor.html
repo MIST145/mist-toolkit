@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Items Weight Editor</title>
+<style>
+  :root{
+    --bg:#14130f; --panel:#1d1b15; --line:#322f24; --text:#e9e4d3; --muted:#8d8770;
+    --accent:#f2b134; --accent-ink:#1a1405; --ok:#8fcf7a; --bad:#ef6f5e;
+    --mono:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,Menlo,monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans)}
+  body{min-height:100vh;display:flex;justify-content:center;padding:32px 16px}
+  main{width:100%;max-width:760px}
+  h1{font-family:var(--mono);font-size:22px;margin:0 0 4px;letter-spacing:.5px}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+  .step{font-family:var(--mono);font-size:12px;color:var(--accent);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px}
+  #drop{border:2px dashed var(--line);border-radius:10px;padding:28px 16px;text-align:center;cursor:pointer;transition:.15s;color:var(--muted)}
+  #drop:hover,#drop.over{border-color:var(--accent);color:var(--text);background:#231f14}
+  #drop b{color:var(--text)}
+  #fileinfo{font-family:var(--mono);font-size:13px;margin-top:10px;color:var(--ok);min-height:18px}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  input[type=number],input[type=text]{
+    background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:6px;
+    padding:10px 12px;font-family:var(--mono);font-size:16px;outline:none;width:140px}
+  input[type=text]{width:240px}
+  input:focus{border-color:var(--accent)}
+  button{
+    background:var(--accent);color:var(--accent-ink);border:0;border-radius:6px;padding:11px 20px;
+    font-weight:700;font-size:15px;cursor:pointer;font-family:var(--sans)}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  button.ghost:not(:disabled):hover{border-color:var(--accent)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;text-align:center}
+  .stat b{display:block;font-family:var(--mono);font-size:24px;color:var(--accent)}
+  .stat small{color:var(--muted);font-size:12px}
+  #preview{font-family:var(--mono);font-size:12.5px;max-height:260px;overflow:auto;background:var(--bg);
+    border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre}
+  #preview .ln{color:var(--muted)}
+  #preview .old{color:var(--bad)}
+  #preview .new{color:var(--ok)}
+  #msg{font-size:13px;color:var(--muted);margin-top:10px}
+  .hint{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+  @media(max-width:520px){.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>items<span>.lua</span> / weight editor</h1>
+  <p class="sub">Carrega um items.lua, define o weight e descarrega uma cópia idêntica com todos os valores alterados.</p>
+
+  <div class="card">
+    <div class="step">1 · Ficheiro</div>
+    <div id="drop"><b>Clica para escolher</b> ou arrasta o items.lua para aqui</div>
+    <input type="file" id="file" accept=".lua,text/plain" hidden>
+    <div id="fileinfo"></div>
+  </div>
+
+  <div class="card">
+    <div class="step">2 · Valor</div>
+    <div class="row">
+      <div>
+        <label for="weight">Novo weight</label>
+        <input type="number" id="weight" value="1" step="any">
+      </div>
+      <div>
+        <label for="outname">Nome do ficheiro novo</label>
+        <input type="text" id="outname" value="items.lua">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step">3 · Resultado</div>
+    <div class="stats">
+      <div class="stat"><b id="sFound">–</b><small>weights encontrados</small></div>
+      <div class="stat"><b id="sChanged">–</b><small>alterados</small></div>
+      <div class="stat"><b id="sSame">–</b><small>já tinham esse valor</small></div>
+    </div>
+    <div id="preview">Sem ficheiro carregado.</div>
+    <div class="row" style="margin-top:14px">
+      <button id="dl" disabled>Descarregar ficheiro novo</button>
+      <button id="copy" class="ghost" disabled>Copiar conteúdo</button>
+    </div>
+    <div id="msg"></div>
+    <div class="hint">
+      Só são alterados valores numéricos de <code>weight = N</code> / <code>['weight'] = N</code> no código.
+      Comentários, strings (ex.: descrições), indentação, quebras de linha e tudo o resto ficam exatamente iguais.
+      Itens sem weight não são tocados.
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const drop = $('drop'), fileIn = $('file'), wIn = $('weight');
+  let original = '', fileName = 'items.lua', result = '';
+
+  function process(src, value) {
+    const out = [];
+    const changes = [];
+    let found = 0, changed = 0, same = 0;
+    let i = 0, last = 0, line = 1;
+    const n = src.length;
+    const re = /(\[\s*(['"])weight\2\s*\]|weight)(\s*=\s*)(-?\d+(?:\.\d+)?)/y;
+    const isId = c => c !== undefined && /[A-Za-z0-9_]/.test(c);
+
+    const longBracket = pos => {
+      if (src[pos] !== '[') return -1;
+      let j = pos + 1, eq = 0;
+      while (src[j] === '=') { eq++; j++; }
+      return src[j] === '[' ? eq : -1;
+    };
+    const skipLong = (pos, eq) => {
+      const close = ']' + '='.repeat(eq) + ']';
+      const e = src.indexOf(close, pos);
+      return e === -1 ? n : e + close.length;
+    };
+    const countLines = (a, b) => { for (let k = a; k < b; k++) if (src[k] === '\n') line++; };
+
+    while (i < n) {
+      const c = src[i];
+      if (c === '\n') { line++; i++; continue; }
+
+      if (c === '-' && src[i + 1] === '-') {
+        const eq = longBracket(i + 2);
+        if (eq >= 0) { const e = skipLong(i + 2, eq); countLines(i, e); i = e; }
+        else { while (i < n && src[i] !== '\n') i++; }
+        continue;
+      }
+      if (c === '"' || c === "'") {
+        i++;
+        while (i < n && src[i] !== c && src[i] !== '\n') { if (src[i] === '\\') i++; i++; }
+        i++; continue;
+      }
+      if (c === '\`') {
+        i++; while (i < n && src[i] !== '\`' && src[i] !== '\n') i++;
+        i++; continue;
+      }
+      if (c === '[') {
+        const eq = longBracket(i);
+        if (eq >= 0) { const e = skipLong(i, eq); countLines(i, e); i = e; continue; }
+      }
+
+      if ((c === 'w' || c === '[') && !isId(src[i - 1]) && src[i - 1] !== '.' && src[i - 1] !== ':') {
+        re.lastIndex = i;
+        const m = re.exec(src);
+        if (m) {
+          found++;
+          const old = m[4];
+          const numStart = i + m[1].length + m[3].length;
+          if (parseFloat(old) === value) same++; else changed++;
+          out.push(src.slice(last, numStart));
+          out.push(String(value));
+          last = numStart + old.length;
+          if (changes.length < 400) changes.push({ line, old, key: m[1] });
+          i = last; continue;
+        }
+      }
+      i++;
+    }
+    out.push(src.slice(last));
+    return { text: out.join(''), found, changed, same, changes };
+  }
+
+  function refresh() {
+    if (!original) return;
+    const raw = wIn.value.trim();
+    const v = Number(raw);
+    if (raw === '' || !isFinite(v)) {
+      $('dl').disabled = $('copy').disabled = true;
+      $('msg').textContent = 'Introduz um número válido.';
+      return;
+    }
+    const r = process(original, v);
+    result = r.text;
+    $('sFound').textContent = r.found.toLocaleString('pt-PT');
+    $('sChanged').textContent = r.changed.toLocaleString('pt-PT');
+    $('sSame').textContent = r.same.toLocaleString('pt-PT');
+
+    const lines = r.changes.filter(c => parseFloat(c.old) !== v).slice(0, 12);
+    const prev = $('preview'); prev.textContent = '';
+    if (!r.found) {
+      prev.textContent = 'Nenhum weight encontrado neste ficheiro.';
+    } else if (!lines.length) {
+      prev.textContent = 'Todos os weights já são ' + v + '.';
+    } else {
+      lines.forEach(c => {
+        const row = document.createElement('div');
+        row.innerHTML = '<span class="ln"></span> <span class="old"></span> → <span class="new"></span>';
+        row.children[0].textContent = 'L' + String(c.line).padStart(5, ' ');
+        row.children[1].textContent = c.key + ' = ' + c.old;
+        row.children[2].textContent = c.key + ' = ' + v;
+        prev.appendChild(row);
+      });
+      if (r.changed > lines.length) {
+        const more = document.createElement('div');
+        more.className = 'ln';
+        more.textContent = '… e mais ' + (r.changed - lines.length).toLocaleString('pt-PT') + ' alterações';
+        prev.appendChild(more);
+      }
+    }
+    $('dl').disabled = $('copy').disabled = !r.found;
+    $('msg').textContent = '';
+  }
+
+  function load(file) {
+    if (!file) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      original = fr.result;
+      fileName = file.name;
+      $('outname').value = file.name;
+      $('fileinfo').textContent = '✓ ' + file.name + ' — ' + (file.size / 1024).toFixed(1) + ' KB, ' +
+        original.split('\n').length.toLocaleString('pt-PT') + ' linhas';
+      refresh();
+    };
+    fr.readAsText(file, 'UTF-8');
+  }
+
+  drop.onclick = () => fileIn.click();
+  fileIn.onchange = () => load(fileIn.files[0]);
+  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => load(ev.dataTransfer.files[0]));
+  wIn.addEventListener('input', refresh);
+
+  $('dl').onclick = () => {
+    const name = ($('outname').value.trim() || 'items.lua');
+    const blob = new Blob([result], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    $('msg').textContent = '✓ ' + name + ' descarregado.';
+  };
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(result); $('msg').textContent = '✓ Conteúdo copiado.'; }
+    catch { $('msg').textContent = 'Não foi possível copiar — usa o botão de descarregar.'; }
+  };
+})();
+</script>
+</body>
+</html>

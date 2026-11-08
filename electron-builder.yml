@@ -1,0 +1,39 @@
+appId: com.mist.toolkit
+productName: MIST Toolkit
+copyright: Copyright © 2026 mistsd
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - src/**/*
+  - package.json
+  - "!**/*.map"
+
+extraResources:
+  - from: resources/seed
+    to: seed
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: MIST-Toolkit-Setup-${version}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MIST Toolkit
+  deleteAppDataOnUninstall: false
+
+asar: true
+
+# sem auto-update: não gerar metadados de publicação
+publish: null

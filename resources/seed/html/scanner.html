@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIST — File Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+@property --rotate { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+:root {
+  --bg:#0a0c0f; --surface:#111318; --border:#1e2330;
+  --accent:#00e5ff; --accent2:#ff6b35; --purple:#a855f7; --lime:#84cc16;
+  --text:#c8d0e0; --dim:#4a5568; --green:#39ff14; --card:#13161d; --deeper:#070809;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'Syne',sans-serif; min-height:100vh; overflow-x:hidden; }
+body::before {
+  content:''; position:fixed; inset:0;
+  background-image:linear-gradient(rgba(0,229,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,0.03) 1px,transparent 1px);
+  background-size:40px 40px; pointer-events:none; z-index:0;
+}
+.container { position:relative; z-index:1; max-width:1060px; margin:0 auto; padding:48px 24px 80px; }
+header { margin-bottom:48px; }
+.badge { display:inline-block; font-family:'Share Tech Mono',monospace; font-size:11px; letter-spacing:3px; color:var(--accent); border:1px solid var(--accent); padding:4px 10px; margin-bottom:16px; text-transform:uppercase; opacity:0.8; }
+h1 { font-size:clamp(2rem,5vw,3.5rem); font-weight:800; line-height:1; color:#fff; letter-spacing:-1px; }
+h1 .c-cyan { color:var(--accent); text-shadow:0 0 22px rgba(0,229,255,0.5); }
+h1 .c-orange { color:var(--accent2); }
+h1 .c-purple { color:var(--purple); }
+.subtitle { margin-top:10px; font-family:'Share Tech Mono',monospace; font-size:13px; color:var(--dim); letter-spacing:1px; }
+.drop-zone { border:1px solid var(--border); border-radius:4px; padding:44px 32px; text-align:center; background:var(--card); position:relative; overflow:hidden; transition:border-color 0.2s,background 0.2s; cursor:pointer; }
+.drop-zone::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--accent),transparent); opacity:0; transition:opacity 0.3s; }
+.drop-zone:hover::before { opacity:1; }
+.drop-zone:hover { border-color:var(--accent); background:rgba(0,229,255,0.02); }
+.drop-icon { width:56px; height:56px; margin:0 auto 16px; border:1px solid var(--border); border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:24px; background:var(--surface); transition:border-color 0.2s; }
+.drop-zone:hover .drop-icon { border-color:var(--accent); }
+.drop-label { font-size:15px; font-weight:700; color:#fff; margin-bottom:6px; }
+.drop-sub { font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--dim); }
+#folderInput { display:none; }
+#selectedPath { display:none; margin-top:12px; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:3px; font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--accent); word-break:break-all; }
+#selectedPath.visible { display:block; }
+.btn-row { display:flex; gap:12px; margin-top:20px; }
+.btn { flex:1; padding:14px 24px; font-family:'Syne',sans-serif; font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; border:none; border-radius:3px; cursor:pointer; transition:all 0.15s; }
+.btn-primary { background:var(--accent); color:#000; }
+.btn-primary:hover { background:#33ecff; transform:translateY(-1px); }
+.btn-primary:disabled { background:var(--border); color:var(--dim); cursor:not-allowed; transform:none; }
+.btn-secondary { background:transparent; color:var(--text); border:1px solid var(--border); }
+.btn-secondary:hover { border-color:var(--accent); color:var(--accent); }
+#statusBar { display:none; margin-top:20px; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:3px; font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--dim); }
+#statusBar.visible { display:flex; align-items:center; gap:10px; }
+.spinner { width:14px; height:14px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.6s linear infinite; flex-shrink:0; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.divider { border:none; border-top:1px solid var(--border); margin:36px 0; }
+#resultsSection { display:none; margin-top:32px; }
+#resultsSection.visible { display:block; }
+.stat-bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:28px; }
+.stat { font-family:'Share Tech Mono',monospace; font-size:11px; padding:5px 12px; border-radius:2px; display:flex; align-items:center; gap:7px; }
+.stat-ytyp { background:rgba(0,229,255,0.07); border:1px solid rgba(0,229,255,0.25); color:var(--accent); }
+.stat-ydr { background:rgba(255,107,53,0.07); border:1px solid rgba(255,107,53,0.25); color:var(--accent2); }
+.stat-names { background:rgba(168,85,247,0.07); border:1px solid rgba(168,85,247,0.25); color:var(--purple); }
+.stat-peds { background:rgba(132,204,22,0.07); border:1px solid rgba(132,204,22,0.25); color:var(--lime); }
+.ext-tabs { display:flex; border-bottom:1px solid var(--border); margin-bottom:28px; }
+.ext-tab { padding:12px 22px; font-family:'Syne',sans-serif; font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--dim); background:transparent; border:none; cursor:pointer; transition:color 0.15s; display:flex; align-items:center; gap:9px; position:relative; }
+.ext-tab::after { content:''; position:absolute; bottom:-1px; left:0; right:0; height:2px; background:transparent; transition:background 0.15s; }
+.ext-tab:hover { color:var(--text); }
+.ext-tab.active-ytyp { color:var(--accent); } .ext-tab.active-ytyp::after { background:var(--accent); }
+.ext-tab.active-ydr { color:var(--accent2); } .ext-tab.active-ydr::after { background:var(--accent2); }
+.ext-tab.active-names { color:var(--purple); } .ext-tab.active-names::after { background:var(--purple); }
+.ext-tab.active-peds { color:var(--lime); } .ext-tab.active-peds::after { background:var(--lime); }
+.tab-count { font-family:'Share Tech Mono',monospace; font-size:10px; padding:2px 6px; border-radius:2px; }
+.ext-tab.active-ytyp .tab-count { background:rgba(0,229,255,0.12); border:1px solid rgba(0,229,255,0.3); color:var(--accent); }
+.ext-tab.active-ydr .tab-count { background:rgba(255,107,53,0.12); border:1px solid rgba(255,107,53,0.3); color:var(--accent2); }
+.ext-tab.active-names .tab-count { background:rgba(168,85,247,0.12); border:1px solid rgba(168,85,247,0.3); color:var(--purple); }
+.ext-tab.active-peds .tab-count { background:rgba(132,204,22,0.12); border:1px solid rgba(132,204,22,0.3); color:var(--lime); }
+.tab-count.neutral { background:rgba(74,85,104,0.15); border:1px solid rgba(74,85,104,0.3); color:var(--dim); }
+.tab-panel { display:none; }
+.tab-panel.active { display:block; }
+.panel-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:10px; }
+.panel-title { font-family:'Share Tech Mono',monospace; font-size:11px; letter-spacing:3px; text-transform:uppercase; color:var(--dim); }
+.panel-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.act-btn { padding:8px 16px; font-family:'Syne',sans-serif; font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; background:transparent; color:var(--text); border:1px solid var(--border); border-radius:2px; cursor:pointer; transition:all 0.15s; display:flex; align-items:center; gap:6px; }
+.act-btn:hover { border-color:var(--accent); color:var(--accent); }
+.act-btn.danger { color:var(--accent2); border-color:rgba(255,107,53,0.35); }
+.act-btn.danger:hover { border-color:var(--accent2); background:rgba(255,107,53,0.05); }
+.view-controls { display:flex; gap:14px; margin-bottom:14px; flex-wrap:wrap; align-items:center; }
+.view-toggle { display:flex; border:1px solid var(--border); border-radius:3px; overflow:hidden; }
+.view-toggle button { background:transparent; border:none; color:var(--dim); padding:7px 16px; cursor:pointer; font-family:'Syne',sans-serif; font-weight:700; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; transition:all 0.15s; }
+.view-toggle button.active { background:var(--accent); color:#000; }
+.view-toggle button.active-lime { background:var(--lime); color:#000; }
+.view-toggle button:hover:not(.active):not(.active-lime) { color:var(--text); }
+.folder-selector { display:none; align-items:center; gap:10px; background:var(--surface); padding:7px 12px; border:1px solid var(--border); border-radius:3px; }
+.folder-selector.visible { display:flex; }
+.folder-selector select { background:var(--card); border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:2px; min-width:200px; font-family:'Share Tech Mono',monospace; font-size:12px; cursor:pointer; transition:border-color 0.15s; outline:none; }
+.folder-selector select:focus { border-color:var(--accent); }
+.folder-label { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--dim); }
+.folder-info { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--dim); }
+.output-area { width:100%; background:var(--deeper); border:1px solid var(--border); border-radius:4px; padding:20px; font-family:'Share Tech Mono',monospace; font-size:13px; line-height:1.85; color:var(--text); resize:vertical; min-height:220px; max-height:520px; outline:none; overflow-y:auto; overflow-x:auto; white-space:pre; transition:border-color 0.2s; }
+.output-area:focus { border-color:var(--accent); }
+.output-area.ydr-focus:focus { border-color:var(--accent2); }
+.output-area.names-focus:focus { border-color:var(--purple); }
+.output-area.peds-focus:focus { border-color:var(--lime); }
+.output-area::-webkit-scrollbar { width:8px; height:8px; }
+.output-area::-webkit-scrollbar-track { background:var(--surface); border-radius:4px; }
+.output-area::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+.output-area::-webkit-scrollbar-thumb:hover { background:var(--dim); }
+.output-area { scrollbar-width:thin; scrollbar-color:var(--border) var(--surface); }
+.hl-kw { color:var(--accent2); } .hl-a1 { color:#a8daff; } .hl-a2 { color:var(--green); }
+#ytypPre { background:var(--deeper); border:1px solid var(--border); border-radius:4px; padding:20px; font-family:'Share Tech Mono',monospace; font-size:13px; line-height:1.85; overflow-x:auto; overflow-y:auto; white-space:pre; min-height:220px; max-height:520px; color:var(--text); transition:border-color 0.2s; }
+.hl-brace { color:var(--dim); } .hl-key { color:#a8daff; } .hl-eq { color:var(--dim); } .hl-lbl { color:var(--lime); } .hl-mdl { color:var(--green); }
+#pedsPre { background:var(--deeper); border:1px solid var(--border); border-radius:4px; padding:20px; font-family:'Share Tech Mono',monospace; font-size:13px; line-height:1.85; overflow-x:auto; overflow-y:auto; white-space:pre; min-height:220px; max-height:520px; color:var(--text); transition:border-color 0.2s; }
+.copy-btn { margin-top:10px; width:100%; padding:12px; background:transparent; border:1px solid var(--border); border-radius:3px; color:var(--text); font-family:'Syne',sans-serif; font-weight:700; font-size:12px; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all 0.15s; display:flex; align-items:center; justify-content:center; gap:8px; }
+.copy-btn:hover { border-color:var(--green); color:var(--green); }
+.copy-btn.copied { border-color:var(--green); color:var(--green); background:rgba(57,255,20,0.04); }
+.names-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+@media (max-width:860px) { .names-grid { grid-template-columns:1fr; } }
+.peds-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:20px; }
+@media (max-width:720px) { .peds-grid { grid-template-columns:1fr; } }
+.col-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.col-title { font-family:'Share Tech Mono',monospace; font-size:11px; letter-spacing:3px; text-transform:uppercase; display:flex; align-items:center; gap:8px; }
+.col-title-yft { color:var(--accent); } .col-title-meta { color:#a8daff; } .col-title-final { color:var(--purple); }
+.col-title-p1 { color:var(--accent); } .col-title-p2 { color:var(--lime); }
+.col-count { font-family:'Share Tech Mono',monospace; font-size:10px; padding:2px 6px; border-radius:2px; }
+.cnt-yft { background:rgba(0,229,255,0.08); border:1px solid rgba(0,229,255,0.25); color:var(--accent); }
+.cnt-meta { background:rgba(168,212,255,0.08); border:1px solid rgba(168,212,255,0.2); color:#a8daff; }
+.cnt-final { background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.25); color:var(--purple); }
+.cnt-p1 { background:rgba(0,229,255,0.08); border:1px solid rgba(0,229,255,0.25); color:var(--accent); }
+.cnt-p2 { background:rgba(132,204,22,0.08); border:1px solid rgba(132,204,22,0.25); color:var(--lime); }
+.col-btns { display:flex; align-items:center; gap:6px; }
+.min-btn { background:transparent; border:1px solid var(--border); color:var(--dim); width:26px; height:26px; border-radius:2px; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; transition:all 0.15s; line-height:1; }
+.min-btn:hover { border-color:var(--accent); color:var(--accent); }
+.icon-copy-sm { background:transparent; border:1px solid var(--border); color:var(--dim); padding:4px 8px; border-radius:2px; cursor:pointer; font-size:12px; transition:all 0.15s; font-family:'Share Tech Mono',monospace; }
+.icon-copy-sm:hover { border-color:var(--green); color:var(--green); }
+.ta-wrap { position:relative; border-radius:4px; overflow:hidden; z-index:0; }
+.ta-wrap .output-area { position:relative; z-index:2; background:rgba(7,8,9,0.95) !important; min-height:320px; max-height:480px; }
+.ta-wrap .peds-pre { position:relative; z-index:2; background:rgba(7,8,9,0.95) !important; min-height:320px; max-height:480px; }
+.anim-border { width:calc(100% + 18px); height:calc(100% + 18px); position:absolute; top:-9px; left:-9px; z-index:1; animation:spinRotate 3s linear infinite; border-radius:inherit; pointer-events:none; }
+.anim-border-lime .anim-border::before, .anim-border-lime .anim-border::after {
+  background-image:linear-gradient(var(--rotate),rgba(57,255,20,0.5) 0%,rgba(132,204,22,0.75) 12%,rgba(0,229,255,0.7) 24%,rgba(0,212,255,0.7) 36%,rgba(132,204,22,0.65) 48%,rgba(57,255,20,0.6) 60%,rgba(0,229,255,0.75) 72%,rgba(132,204,22,0.7) 84%,rgba(57,255,20,0.5) 100%) !important;
+}
+.anim-border::before { content:''; position:absolute; width:100%; height:100%; background-image:linear-gradient(var(--rotate),rgba(0,123,255,0.65) 0%,rgba(0,229,255,0.8) 12%,rgba(57,96,230,0.85) 24%,rgba(103,32,236,0.8) 36%,rgba(168,85,247,0.65) 48%,rgba(45,212,191,0.75) 60%,rgba(6,182,212,0.85) 72%,rgba(59,130,246,0.75) 84%,rgba(0,123,255,0.65) 100%); border-radius:inherit; animation:opacityChange 3s linear infinite; }
+.anim-border::after { content:''; position:absolute; width:100%; height:100%; background-image:linear-gradient(var(--rotate),rgba(0,123,255,0.65) 0%,rgba(0,229,255,0.8) 12%,rgba(57,96,230,0.85) 24%,rgba(103,32,236,0.8) 36%,rgba(168,85,247,0.65) 48%,rgba(45,212,191,0.75) 60%,rgba(6,182,212,0.85) 72%,rgba(59,130,246,0.75) 84%,rgba(0,123,255,0.65) 100%); filter:blur(12px); border-radius:inherit; opacity:0.45; }
+@keyframes spinRotate { 0%{ --rotate:0deg; } 100%{ --rotate:360deg; } }
+@keyframes opacityChange { 0%,100%{ opacity:0.8; } 50%{ opacity:1; } }
+.minimized-bar { height:48px; background:var(--surface); border:1px solid var(--border); border-radius:4px; display:flex; align-items:center; justify-content:center; font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--dim); cursor:pointer; transition:border-color 0.15s; }
+.minimized-bar:hover { border-color:var(--accent); }
+#noResults { display:none; padding:32px; text-align:center; border:1px dashed var(--border); border-radius:4px; color:var(--dim); font-family:'Share Tech Mono',monospace; font-size:13px; }
+#noResults.visible { display:block; }
+.toast { position:fixed; bottom:30px; right:30px; background:var(--surface); border:1px solid var(--border); color:var(--text); padding:14px 20px; border-radius:4px; z-index:1000; transform:translateY(80px); opacity:0; transition:all 0.3s ease; max-width:300px; font-family:'Share Tech Mono',monospace; font-size:12px; letter-spacing:1px; }
+.toast.show { transform:translateY(0); opacity:1; }
+.toast.success { border-color:var(--green); color:var(--green); }
+.toast.error { border-color:var(--accent2); color:var(--accent2); }
+@media (max-width:600px) { h1 { font-size:2rem; } .ext-tab { font-size:11px; padding:10px 10px; letter-spacing:1px; } .panel-header { flex-direction:column; align-items:flex-start; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="badge">// FiveM Tool</div>
+    <h1><span class="c-cyan">MIST</span><span style="color:var(--dim);font-weight:400;font-size:0.55em;letter-spacing:2px;"> // </span><span class="c-orange">File</span> <span class="c-purple">Scanner</span></h1>
+    <p class="subtitle">.ytyp &nbsp;·&nbsp; .ydr &nbsp;·&nbsp; _hi.yft &amp; vehicles.meta &nbsp;·&nbsp; peds.meta &nbsp;→&nbsp; FiveM resource entries</p>
+  </header>
+  <div class="drop-zone" id="dropZone" onclick="document.getElementById('folderInput').click()">
+    <div class="drop-icon">📁</div>
+    <div class="drop-label">Select Folder</div>
+    <div class="drop-sub">Click to open file explorer</div>
+    <input type="file" id="folderInput" webkitdirectory multiple>
+  </div>
+  <div id="selectedPath"></div>
+  <div class="btn-row">
+    <button class="btn btn-primary" id="scanBtn" disabled onclick="runScan()">⚡ Start Scanner</button>
+    <button class="btn btn-secondary" id="clearBtn" disabled onclick="resetAll()">✕ Clear</button>
+  </div>
+  <div id="statusBar"><div class="spinner"></div><span id="statusText">Analyzing...</span></div>
+  <hr class="divider">
+  <div id="noResults">No relevant files found in the selected folder.</div>
+  <div id="resultsSection">
+    <div class="stat-bar">
+      <div class="stat stat-ytyp">⬡ <span id="statYtyp">0</span> .ytyp</div>
+      <div class="stat stat-ydr">◈ <span id="statYdr">0</span> .ydr</div>
+      <div class="stat stat-names">◇ <span id="statHiyft">0</span> _hi.yft &nbsp;·&nbsp; <span id="statMeta">0</span> modelNames &nbsp;·&nbsp; <span id="statFinal">0</span> final</div>
+      <div class="stat stat-peds">⊕ <span id="statPeds">0</span> peds</div>
+    </div>
+    <div class="ext-tabs">
+      <button class="ext-tab active-ytyp" id="tabYtyp" onclick="switchTab('ytyp')">.YTYP <span class="tab-count" id="cntYtyp">0</span></button>
+      <button class="ext-tab" id="tabYdr" onclick="switchTab('ydr')">.YDR <span class="tab-count neutral" id="cntYdr">0</span></button>
+      <button class="ext-tab" id="tabNames" onclick="switchTab('names')">NAMES <span class="tab-count neutral" id="cntNames">0</span></button>
+      <button class="ext-tab" id="tabPeds" onclick="switchTab('peds')">PEDS <span class="tab-count neutral" id="cntPeds">0</span></button>
+    </div>
+    <div class="tab-panel active" id="panelYtyp">
+      <div class="panel-header">
+        <span class="panel-title">// result — data_file 'DLC_ITYP_REQUEST'</span>
+        <div class="panel-actions"><span id="countBadgeYtyp" style="font-family:'Share Tech Mono',monospace;font-size:11px;padding:3px 10px;background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.25);color:var(--accent);border-radius:2px;">0 files</span></div>
+      </div>
+      <pre id="ytypPre"></pre>
+      <button class="copy-btn" id="copyBtnYtyp" onclick="copyYtyp()"><span id="copyIconYtyp">⧉</span><span id="copyTextYtyp">Copy to Clipboard</span></button>
+    </div>
+    <div class="tab-panel" id="panelYdr">
+      <div class="panel-header">
+        <span class="panel-title">// props — grouped by resource folder</span>
+        <div class="panel-actions">
+          <button class="act-btn" onclick="copyYdr()">⧉ Copy</button>
+          <button class="act-btn danger" onclick="resetAll()">✕ Reset</button>
+        </div>
+      </div>
+      <div class="view-controls">
+        <div class="view-toggle">
+          <button id="ydrVComplete" class="active" onclick="setYdrView('complete')">Complete List</button>
+          <button id="ydrVSeparate" onclick="setYdrView('separate')">By Folder</button>
+        </div>
+        <div class="folder-selector" id="ydrFolderSel">
+          <span class="folder-label">Folder:</span>
+          <select id="ydrFolderSelect" onchange="updateYdrFolder()"><option value="">Select folder...</option></select>
+          <span class="folder-info" id="ydrFolderInfo"></span>
+        </div>
+      </div>
+      <textarea id="ydrTextarea" class="output-area ydr-focus" readonly placeholder=".ydr results will appear here..."></textarea>
+    </div>
+    <div class="tab-panel" id="panelNames">
+      <div class="panel-header" style="margin-bottom:20px;">
+        <span class="panel-title">// _hi.yft &amp; vehicles.meta → names list</span>
+        <div class="panel-actions"><button class="act-btn danger" onclick="resetAll()">✕ Reset</button></div>
+      </div>
+      <div class="view-controls">
+        <div class="view-toggle">
+          <button id="namesModeCols" class="active" onclick="setNamesMode('cols')">Columns</button>
+          <button id="namesModeFolders" onclick="setNamesMode('folders')">By Folder</button>
+        </div>
+      </div>
+      <div id="namesFolderWrap" style="display:none;">
+        <div class="view-controls">
+          <div class="view-toggle">
+            <button id="vehVComplete" class="active" onclick="setVehView('complete')">Complete List</button>
+            <button id="vehVSeparate" onclick="setVehView('separate')">By Folder</button>
+          </div>
+          <div class="folder-selector" id="vehFolderSel">
+            <span class="folder-label">Folder:</span>
+            <select id="vehFolderSelect" onchange="updateVehFolder()"><option value="">Select folder...</option></select>
+            <span class="folder-info" id="vehFolderInfo"></span>
+          </div>
+          <span id="vehTotalInfo" class="folder-info"></span>
+          <button class="act-btn" style="margin-left:auto;" onclick="copyVeh()">⧉ Copy</button>
+        </div>
+        <textarea id="vehTextarea" class="output-area names-focus" readonly placeholder="Results for vehicles grouped by folder..."></textarea>
+      </div>
+      <div class="names-grid" id="namesColsWrap">
+        <div class="names-col">
+          <div class="col-header">
+            <span class="col-title col-title-yft">YFT Files <span class="col-count cnt-yft" id="yftCount">0</span></span>
+            <div class="col-btns">
+              <button class="min-btn" id="minBtnYft" onclick="toggleMin('yft')">⊟</button>
+              <button class="icon-copy-sm" onclick="copyArea('yftArea','YFT list copied!')">⧉</button>
+            </div>
+          </div>
+          <div id="minBarYft" class="minimized-bar" style="display:none;" onclick="toggleMin('yft')">minimized — <span id="minCntYft">0</span> items</div>
+          <div class="ta-wrap" id="wrapYft"><textarea id="yftArea" class="output-area names-focus" readonly placeholder="Awaiting _hi.yft..."></textarea><div class="anim-border"></div></div>
+        </div>
+        <div class="names-col">
+          <div class="col-header">
+            <span class="col-title col-title-meta">Meta Names <span class="col-count cnt-meta" id="metaCount">0</span></span>
+            <div class="col-btns">
+              <button class="min-btn" id="minBtnMeta" onclick="toggleMin('meta')">⊟</button>
+              <button class="icon-copy-sm" onclick="copyArea('metaArea','Meta list copied!')">⧉</button>
+            </div>
+          </div>
+          <div id="minBarMeta" class="minimized-bar" style="display:none;" onclick="toggleMin('meta')">minimized — <span id="minCntMeta">0</span> items</div>
+          <div class="ta-wrap" id="wrapMeta"><textarea id="metaArea" class="output-area names-focus" readonly placeholder="Awaiting vehicles.meta..."></textarea><div class="anim-border"></div></div>
+        </div>
+        <div class="names-col">
+          <div class="col-header">
+            <span class="col-title col-title-final">Final List <span class="col-count cnt-final" id="finalCount">0</span></span>
+            <div class="col-btns">
+              <button class="min-btn" id="minBtnFinal" onclick="toggleMin('final')">⊟</button>
+              <button class="icon-copy-sm" onclick="copyArea('finalArea','Final list copied!')">⧉</button>
+            </div>
+          </div>
+          <div id="minBarFinal" class="minimized-bar" style="display:none;" onclick="toggleMin('final')">minimized — <span id="minCntFinal">0</span> items</div>
+          <div class="ta-wrap" id="wrapFinal"><textarea id="finalArea" class="output-area names-focus" readonly placeholder="Unique combined list..."></textarea><div class="anim-border"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="tab-panel" id="panelPeds">
+      <div class="panel-header" style="margin-bottom:20px;">
+        <span class="panel-title">// peds.meta → &lt;Name&gt; extraction</span>
+        <div class="panel-actions">
+          <span id="countBadgePeds" style="font-family:'Share Tech Mono',monospace;font-size:11px;padding:3px 10px;background:rgba(132,204,22,0.08);border:1px solid rgba(132,204,22,0.25);color:var(--lime);border-radius:2px;">0 peds</span>
+          <button class="act-btn danger" onclick="resetAll()">✕ Reset</button>
+        </div>
+      </div>
+      <div class="peds-grid">
+        <div>
+          <div class="col-header">
+            <span class="col-title col-title-p1">Format 1 — Simple List <span class="col-count cnt-p1" id="pedsCount1">0</span></span>
+            <div class="col-btns">
+              <button class="min-btn" id="minBtnP1" onclick="toggleMin('p1')">⊟</button>
+              <button class="icon-copy-sm" onclick="copyArea('pedsArea1','Format 1 copied!')">⧉</button>
+            </div>
+          </div>
+          <div class="col-header" style="margin-top:-4px;margin-bottom:10px;"><span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:1px;">"name", → per line</span></div>
+          <div id="minBarP1" class="minimized-bar" style="display:none;" onclick="toggleMin('p1')">minimized — <span id="minCntP1">0</span> items</div>
+          <div class="ta-wrap anim-border-lime" id="wrapP1"><textarea id="pedsArea1" class="output-area peds-focus" readonly placeholder="Awaiting peds.meta..."></textarea><div class="anim-border"></div></div>
+          <button class="copy-btn" id="copyBtnP1" onclick="copyPeds1()"><span id="copyIconP1">⧉</span><span id="copyTextP1">Copy Format 1</span></button>
+        </div>
+        <div>
+          <div class="col-header">
+            <span class="col-title col-title-p2">Format 2 — Lua Table <span class="col-count cnt-p2" id="pedsCount2">0</span></span>
+            <div class="col-btns">
+              <button class="min-btn" id="minBtnP2" onclick="toggleMin('p2')">⊟</button>
+              <button class="icon-copy-sm" onclick="copyArea('pedsArea2','Format 2 copied!')">⧉</button>
+            </div>
+          </div>
+          <div class="col-header" style="margin-top:-4px;margin-bottom:10px;"><span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:1px;">{ label = "...", model = "..." },</span></div>
+          <div id="minBarP2" class="minimized-bar" style="display:none;" onclick="toggleMin('p2')">minimized — <span id="minCntP2">0</span> items</div>
+          <div class="ta-wrap anim-border-lime" id="wrapP2"><pre id="pedsArea2" class="output-area peds-focus peds-pre" style="background:var(--deeper);"></pre><div class="anim-border"></div></div>
+          <button class="copy-btn" id="copyBtnP2" onclick="copyPeds2()"><span id="copyIconP2">⧉</span><span id="copyTextP2">Copy Format 2</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+let allFiles = [], ytypLines = [], ydrGrouped = {}, ydrComplete = '', ydrView = 'complete', ydrFolder = '';
+let vehGrouped = {}, vehComplete = '', vehView = 'complete', vehFolder = '', namesMode = 'cols';
+let yftNames = [], metaNames = [], finalNames = [], pedNames = [], pedsSimple = '', pedsLuaRaw = '';
+let activeTab = 'ytyp', minState = { yft:false, meta:false, final:false, p1:false, p2:false };
+const ALL_TABS = ['ytyp','ydr','names','peds'];
+const folderInput = document.getElementById('folderInput');
+folderInput.addEventListener('change', function() {
+  const files = Array.from(this.files); if (!files.length) return;
+  allFiles = files;
+  const root = files[0].webkitRelativePath.split('/')[0];
+  const sp = document.getElementById('selectedPath');
+  sp.textContent = '📂 ' + root + ' — ' + files.length + ' file(s) read';
+  sp.classList.add('visible');
+  document.getElementById('scanBtn').disabled = false;
+  document.getElementById('clearBtn').disabled = false;
+  hideResults();
+});
+async function runScan() {
+  if (!allFiles.length) return;
+  document.getElementById('statusBar').classList.add('visible');
+  document.getElementById('statusText').textContent = 'Analyzing files...';
+  document.getElementById('scanBtn').disabled = true;
+  hideResults();
+  await new Promise(r => setTimeout(r, 120));
+  const ytypF = allFiles.filter(f => f.name.toLowerCase().endsWith('.ytyp'));
+  const ydrF  = allFiles.filter(f => f.name.toLowerCase().endsWith('.ydr'));
+  const yftF  = allFiles.filter(f => f.name.toLowerCase().endsWith('_hi.yft'));
+  const metaF = allFiles.filter(f => f.name === 'vehicles.meta');
+  const pedsF = allFiles.filter(f => f.name === 'peds.meta');
+  if (!ytypF.length && !ydrF.length && !yftF.length && !metaF.length && !pedsF.length) {
+    document.getElementById('statusBar').classList.remove('visible');
+    document.getElementById('noResults').classList.add('visible');
+    document.getElementById('scanBtn').disabled = false;
+    return;
+  }
+  processYtyp(ytypF);
+  processYdr(ydrF);
+  await processNames(yftF, metaF);
+  await processPeds(pedsF);
+  renderAll();
+  document.getElementById('statusBar').classList.remove('visible');
+  document.getElementById('scanBtn').disabled = false;
+  const total = ytypF.length + ydrF.length + yftF.length + metaF.length + pedsF.length;
+  showToast('Scan complete — ' + total + ' file(s).', 'success');
+}
+function processYtyp(files) {
+  ytypLines = files.map(f => {
+    const rel = f.webkitRelativePath;
+    const withoutRoot = rel.substring(rel.indexOf('/') + 1);
+    return `data_file 'DLC_ITYP_REQUEST' '${withoutRoot.replace(/\\/g,'/')}'`;
+  }).sort();
+}
+function processYdr(files) {
+  const results = []; const seen = new Set();
+  files.forEach(f => {
+    const fp = f.webkitRelativePath;
+    if (seen.has(fp)) return; seen.add(fp);
+    const parts = fp.split('/');
+    const name = f.name.replace('.ydr','');
+    let folder;
+    if (parts.length >= 3) {
+      folder = parts[parts.length-2] === 'stream'
+        ? (parts.length === 3 ? parts[0] : parts[parts.length-3])
+        : parts[parts.length-2];
+    } else if (parts.length === 2) { folder = parts[0]; }
+    else { folder = 'root'; }
+    results.push({ name, folder });
+  });
+  ydrGrouped = results.reduce((acc,f) => {
+    if (!acc[f.folder]) acc[f.folder] = [];
+    acc[f.folder].push(f.name); return acc;
+  }, {});
+  Object.keys(ydrGrouped).forEach(k => ydrGrouped[k].sort());
+  let out = '';
+  Object.keys(ydrGrouped).sort().forEach(folder => {
+    out += `-- ${folder}\n`;
+    ydrGrouped[folder].forEach(n => { out += `"${n}",\n`; });
+    out += '\n';
+  });
+  ydrComplete = out.trim();
+  const sel = document.getElementById('ydrFolderSelect');
+  sel.innerHTML = '<option value="">Select folder...</option>';
+  Object.keys(ydrGrouped).sort().forEach(folder => {
+    const opt = document.createElement('option');
+    opt.value = opt.textContent = folder;
+    sel.appendChild(opt);
+  });
+}
+function getVehFolder(fp) {
+  const parts = fp.split('/');
+  const dirs = parts.slice(0, -1);
+  if (!dirs.length) return 'root';
+  const i = dirs.findIndex(d => ['stream','data'].includes(d.toLowerCase()));
+  if (i > 0) return dirs[i-1];
+  if (i === 0) return dirs[0];
+  return dirs[dirs.length-1];
+}
+async function processNames(yftFiles, metaFiles) {
+  const nameFolder = {};
+  yftNames = [];
+  yftFiles.forEach(f => {
+    const n = f.name.replace(/_hi\.yft$/i,'');
+    yftNames.push(n);
+    if (!(n in nameFolder)) nameFolder[n] = getVehFolder(f.webkitRelativePath);
+  });
+  yftNames.sort();
+  metaNames = [];
+  for (const file of metaFiles) {
+    try {
+      const text = await file.text();
+      const folder = getVehFolder(file.webkitRelativePath);
+      const matches = text.match(/<modelName>([^<]+)<\/modelName>/g);
+      if (matches) matches.forEach(m => {
+        const n = m.replace(/<modelName>|<\/modelName>/g,'').trim();
+        metaNames.push(n);
+        if (!(n in nameFolder)) nameFolder[n] = folder;
+      });
+    } catch(e) {}
+  }
+  metaNames.sort();
+  finalNames = Array.from(new Set([...yftNames,...metaNames])).sort();
+  vehGrouped = {};
+  finalNames.forEach(n => {
+    const folder = nameFolder[n] || 'root';
+    (vehGrouped[folder] = vehGrouped[folder] || []).push(n);
+  });
+  Object.keys(vehGrouped).forEach(k => vehGrouped[k].sort());
+  vehComplete = Object.keys(vehGrouped).sort().map(folder =>
+    `-- ${folder}\n` + vehGrouped[folder].map(n => `"${n}",`).join('\n')
+  ).join('\n\n');
+  const sel = document.getElementById('vehFolderSelect');
+  sel.innerHTML = '<option value="">Select folder...</option>';
+  Object.keys(vehGrouped).sort().forEach(folder => {
+    const opt = document.createElement('option');
+    opt.value = opt.textContent = folder;
+    sel.appendChild(opt);
+  });
+}
+async function processPeds(pedsFiles) {
+  pedNames = [];
+  for (const file of pedsFiles) {
+    try {
+      const text = await file.text();
+      const matches = text.match(/<Name>([^<]+)<\/Name>/gi);
+      if (matches) {
+        matches.forEach(m => {
+          const val = m.replace(/<Name>|<\/Name>/gi, '').trim();
+          if (val) pedNames.push(val);
+        });
+      }
+    } catch(e) {}
+  }
+  pedNames = Array.from(new Set(pedNames)).sort();
+  pedsSimple = pedNames.map(n => `"${n}",`).join('\n');
+  pedsLuaRaw = pedNames.map(n => {
+    const label = n.replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase());
+    return `    {\n        label = "${label}",\n        model = "${n}"\n    },`;
+  }).join('\n');
+}
+function toLabel(n) { return n.replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase()); }
+function buildPedsHtml() {
+  if (!pedNames.length) return '-- No ped found.';
+  return pedNames.map(n => {
+    const label = toLabel(n);
+    return `<span class="hl-brace">    {</span>\n        <span class="hl-key">label</span><span class="hl-eq"> = </span><span class="hl-lbl">"${label}"</span>,\n        <span class="hl-key">model</span><span class="hl-eq"> = </span><span class="hl-mdl">"${n}"</span>\n<span class="hl-brace">    },</span>`;
+  }).join('\n');
+}
+function fmt(arr) { return arr.map(n => `"${n}",`).join('\n'); }
+function renderAll() {
+  const ydrTotal = Object.values(ydrGrouped).reduce((s,a)=>s+a.length,0);
+  document.getElementById('statYtyp').textContent = ytypLines.length;
+  document.getElementById('statYdr').textContent = ydrTotal;
+  document.getElementById('statHiyft').textContent = yftNames.length;
+  document.getElementById('statMeta').textContent = metaNames.length;
+  document.getElementById('statFinal').textContent = finalNames.length;
+  document.getElementById('statPeds').textContent = pedNames.length;
+  document.getElementById('cntYtyp').textContent = ytypLines.length;
+  document.getElementById('cntYdr').textContent = ydrTotal;
+  document.getElementById('cntNames').textContent = finalNames.length;
+  document.getElementById('cntPeds').textContent = pedNames.length;
+  document.getElementById('countBadgeYtyp').textContent = ytypLines.length + ' file' + (ytypLines.length!==1?'s':'');
+  const ytypHtml = ytypLines.map(line => line.replace(/^(data_file)( 'DLC_ITYP_REQUEST')( '.+')$/, '<span class="hl-kw">$1</span><span class="hl-a1">$2</span><span class="hl-a2">$3</span>')).join('\n');
+  document.getElementById('ytypPre').innerHTML = ytypHtml || '-- No .ytyp file found.';
+  document.getElementById('ydrTextarea').value = ydrComplete || '-- No .ydr file found.';
+  document.getElementById('yftArea').value = fmt(yftNames) || '-- No _hi.yft found.';
+  document.getElementById('metaArea').value = fmt(metaNames) || '-- No vehicles.meta found.';
+  document.getElementById('finalArea').value = fmt(finalNames) || '-- Empty list.';
+  document.getElementById('yftCount').textContent = yftNames.length;
+  document.getElementById('metaCount').textContent = metaNames.length;
+  document.getElementById('finalCount').textContent = finalNames.length;
+  document.getElementById('minCntYft').textContent = yftNames.length;
+  document.getElementById('minCntMeta').textContent = metaNames.length;
+  document.getElementById('minCntFinal').textContent = finalNames.length;
+  setNamesMode(namesMode);
+  document.getElementById('vehTotalInfo').textContent = finalNames.length + ' vehicles · ' + Object.keys(vehGrouped).length + ' folders';
+  document.getElementById('countBadgePeds').textContent = pedNames.length + ' ped' + (pedNames.length!==1?'s':'');
+  document.getElementById('pedsCount1').textContent = pedNames.length;
+  document.getElementById('pedsCount2').textContent = pedNames.length;
+  document.getElementById('minCntP1').textContent = pedNames.length;
+  document.getElementById('minCntP2').textContent = pedNames.length;
+  document.getElementById('pedsArea1').value = pedsSimple || '-- No peds.meta found.';
+  document.getElementById('pedsArea2').innerHTML = buildPedsHtml();
+  document.getElementById('resultsSection').classList.add('visible');
+}
+function switchTab(tab) {
+  activeTab = tab;
+  ALL_TABS.forEach(t => {
+    document.getElementById('panel'+cap(t)).classList.toggle('active', t===tab);
+    const el = document.getElementById('tab'+cap(t));
+    el.className = 'ext-tab' + (t===tab ? ' active-'+t : '');
+    document.getElementById('cnt'+cap(t)).className = 'tab-count' + (t===tab ? '' : ' neutral');
+  });
+}
+function cap(s) { return s.charAt(0).toUpperCase()+s.slice(1); }
+function setYdrView(mode) {
+  ydrView = mode;
+  document.getElementById('ydrVComplete').classList.toggle('active', mode==='complete');
+  document.getElementById('ydrVSeparate').classList.toggle('active', mode==='separate');
+  const fs = document.getElementById('ydrFolderSel');
+  if (mode==='complete') {
+    fs.classList.remove('visible');
+    document.getElementById('ydrTextarea').value = ydrComplete;
+  } else {
+    fs.classList.add('visible');
+    document.getElementById('ydrFolderSelect').value = '';
+    document.getElementById('ydrFolderInfo').textContent = '';
+    document.getElementById('ydrTextarea').value = 'Select a folder to see its list...';
+  }
+}
+function updateYdrFolder() {
+  const folder = document.getElementById('ydrFolderSelect').value;
+  ydrFolder = folder;
+  if (!folder) {
+    document.getElementById('ydrTextarea').value = 'Select a folder...';
+    document.getElementById('ydrFolderInfo').textContent = '';
+    return;
+  }
+  const items = ydrGrouped[folder]||[];
+  document.getElementById('ydrTextarea').value = `-- ${folder}\n` + items.map(n=>`"${n}",`).join('\n');
+  document.getElementById('ydrFolderInfo').textContent = `(${items.length} files)`;
+}
+function setNamesMode(mode) {
+  namesMode = mode;
+  document.getElementById('namesModeCols').classList.toggle('active', mode==='cols');
+  document.getElementById('namesModeFolders').classList.toggle('active', mode==='folders');
+  document.getElementById('namesColsWrap').style.display = mode==='cols' ? '' : 'none';
+  document.getElementById('namesFolderWrap').style.display = mode==='folders' ? '' : 'none';
+  if (mode==='folders') setVehView(vehView);
+}
+function setVehView(mode) {
+  vehView = mode;
+  document.getElementById('vehVComplete').classList.toggle('active', mode==='complete');
+  document.getElementById('vehVSeparate').classList.toggle('active', mode==='separate');
+  const fs = document.getElementById('vehFolderSel');
+  const ta = document.getElementById('vehTextarea');
+  if (mode==='complete') {
+    fs.classList.remove('visible');
+    ta.value = vehComplete || '-- No vehicle found.';
+  } else {
+    fs.classList.add('visible');
+    updateVehFolder();
+  }
+}
+function updateVehFolder() {
+  const folder = document.getElementById('vehFolderSelect').value;
+  vehFolder = folder;
+  const ta = document.getElementById('vehTextarea');
+  const info = document.getElementById('vehFolderInfo');
+  if (!folder) {
+    ta.value = 'Select a folder to see its list...';
+    info.textContent = '';
+    return;
+  }
+  const items = vehGrouped[folder] || [];
+  ta.value = `-- ${folder}\n` + items.map(n => `"${n}",`).join('\n');
+  info.textContent = `(${items.length} vehicles)`;
+}
+function copyVeh() {
+  const text = document.getElementById('vehTextarea').value;
+  if (!text.trim() || !Object.keys(vehGrouped).length || text.startsWith('Select')) { showToast('Nothing to copy.','error'); return; }
+  navigator.clipboard.writeText(text).then(()=>showToast('Copied!','success'));
+}
+function toggleMin(col) {
+  minState[col] = !minState[col];
+  const wrapId = col==='p1'?'wrapP1':col==='p2'?'wrapP2':'wrap'+cap(col);
+  const barId = col==='p1'?'minBarP1':col==='p2'?'minBarP2':'minBar'+cap(col);
+  const btnId = col==='p1'?'minBtnP1':col==='p2'?'minBtnP2':'minBtn'+cap(col);
+  document.getElementById(wrapId).style.display = minState[col] ? 'none' : '';
+  document.getElementById(barId).style.display = minState[col] ? '' : 'none';
+  document.getElementById(btnId).textContent = minState[col] ? '⊞' : '⊟';
+}
+function copyYtyp() {
+  const text = ytypLines.join('\n');
+  if (!text) { showToast('Nothing to copy.','error'); return; }
+  navigator.clipboard.writeText(text).then(() => { flashCopyBtn('copyBtnYtyp','copyIconYtyp','copyTextYtyp','Copied!','⧉','Copy to Clipboard'); });
+}
+function copyYdr() {
+  const text = document.getElementById('ydrTextarea').value;
+  if (!text.trim()) { showToast('Nothing to copy.','error'); return; }
+  navigator.clipboard.writeText(text).then(()=>showToast('Copied!','success'));
+}
+function copyArea(id, msg) {
+  const el = document.getElementById(id);
+  const text = el.tagName === 'TEXTAREA' ? el.value : el.textContent;
+  if (!text.trim()) { showToast('Nothing to copy.','error'); return; }
+  navigator.clipboard.writeText(text).then(()=>showToast(msg,'success'));
+}
+function copyPeds1() {
+  if (!pedsSimple.trim()) { showToast('Nothing to copy.','error'); return; }
+  navigator.clipboard.writeText(pedsSimple).then(() => { flashCopyBtn('copyBtnP1','copyIconP1','copyTextP1','Copied!','⧉','Copy Format 1'); });
+}
+function copyPeds2() {
+  if (!pedsLuaRaw.trim()) { showToast('Nothing to copy.','error'); return; }
+  navigator.clipboard.writeText(pedsLuaRaw).then(() => { flashCopyBtn('copyBtnP2','copyIconP2','copyTextP2','Copied!','⧉','Copy Format 2'); });
+}
+function flashCopyBtn(btnId, iconId, textId, onMsg, offIcon, offMsg) {
+  const btn = document.getElementById(btnId);
+  document.getElementById(iconId).textContent = '✓';
+  document.getElementById(textId).textContent = onMsg;
+  btn.classList.add('copied');
+  setTimeout(() => {
+    document.getElementById(iconId).textContent = offIcon;
+    document.getElementById(textId).textContent = offMsg;
+    btn.classList.remove('copied');
+  }, 2000);
+}
+function resetAll() {
+  allFiles=[]; ytypLines=[]; ydrGrouped={}; ydrComplete='';
+  ydrView='complete'; ydrFolder=''; vehGrouped={}; vehComplete=''; vehView='complete'; vehFolder=''; namesMode='cols'; yftNames=[]; metaNames=[]; finalNames=[];
+  pedNames=[]; pedsSimple=''; pedsLuaRaw='';
+  minState={yft:false,meta:false,final:false,p1:false,p2:false}; activeTab='ytyp';
+  folderInput.value='';
+  const sp = document.getElementById('selectedPath');
+  sp.textContent=''; sp.classList.remove('visible');
+  document.getElementById('scanBtn').disabled=true;
+  document.getElementById('clearBtn').disabled=false;
+  hideResults();
+  document.getElementById('statusBar').classList.remove('visible');
+  ['yft','meta','final'].forEach(col=>{
+    document.getElementById('wrap'+cap(col)).style.display='';
+    document.getElementById('minBar'+cap(col)).style.display='none';
+    document.getElementById('minBtn'+cap(col)).textContent='⊟';
+  });
+  ['p1','p2'].forEach(col=>{
+    const wId = col==='p1'?'wrapP1':'wrapP2';
+    const bId = col==='p1'?'minBarP1':'minBarP2';
+    const nId = col==='p1'?'minBtnP1':'minBtnP2';
+    document.getElementById(wId).style.display='';
+    document.getElementById(bId).style.display='none';
+    document.getElementById(nId).textContent='⊟';
+  });
+  document.getElementById('vehTextarea').value='';
+  document.getElementById('vehFolderSelect').innerHTML='<option value="">Select folder...</option>';
+  setVehView('complete'); setNamesMode('cols');
+  switchTab('ytyp');
+  showToast('Reset performed.','success');
+}
+function hideResults() {
+  document.getElementById('resultsSection').classList.remove('visible');
+  document.getElementById('noResults').classList.remove('visible');
+  document.getElementById('ytypPre').innerHTML='';
+}
+function showToast(msg, type='info') {
+  const ex = document.querySelector('.toast');
+  if (ex) ex.remove();
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.classList.add('show'),80);
+  setTimeout(()=>{ t.classList.remove('show'); setTimeout(()=>t.remove(),300); },2800);
+}
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>e.preventDefault());
+</script>
+</body>
+</html>
