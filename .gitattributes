@@ -1,0 +1,6 @@
+# normaliza fins de linha para o build no Windows sair igual ao validado localmente
+* text=auto eol=lf
+
+*.ico binary
+*.png binary
+*.exe binary
