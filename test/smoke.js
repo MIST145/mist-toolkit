@@ -13,14 +13,20 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { app, BrowserWindow } = require('electron');
 
+// downloads automáticos (sem diálogo) para um destino temporário
+process.env.MIST_DOWNLOAD_AUTOSAVE = '1';
+
 const store = require('../src/main/categories-store');
 const { registerIpcHandlers } = require('../src/main/ipc-handlers');
 const { buildMenu } = require('../src/main/menu');
 const { attachShortcuts } = require('../src/main/shortcuts');
+const { attachDownloads } = require('../src/main/downloads');
 
 app.commandLine.appendSwitch('no-sandbox');
 const tmpUserData = path.join(os.tmpdir(), 'mist-smoke-' + Date.now());
 app.setPath('userData', tmpUserData);
+app.setPath('downloads', path.join(tmpUserData, 'downloads'));
+fs.mkdirSync(path.join(tmpUserData, 'downloads'), { recursive: true });
 
 const log = (...args) => console.log('•', ...args);
 let failures = 0;
@@ -56,6 +62,7 @@ app.whenReady().then(async () => {
   registerIpcHandlers(() => win);
   buildMenu(() => win);
   attachShortcuts(win);
+  attachDownloads(() => win);
 
   await win.loadFile(path.join(__dirname, '..', 'src', 'renderer', 'index.html'));
   await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -263,6 +270,60 @@ app.whenReady().then(async () => {
 
   if (picker.id) {
     await win.webContents.executeJavaScript(`window.mist.deleteCategory(${JSON.stringify(picker.id)})`);
+  }
+
+  /* ── downloads a partir de uma ferramenta HTML ── */
+
+  const downloadPage = `<!DOCTYPE html><html><head><title>DL</title></head><body>
+<button id="go">gerar lista</button>
+<script>
+  document.getElementById('go').addEventListener('click', function () {
+    var a = document.createElement('a');
+    a.download = 'lista.txt';
+    var t = ['alpha', 'bravo'].join(String.fromCharCode(10));
+    a.href = URL.createObjectURL(new Blob([t], { type: 'text/plain' }));
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+</script></body></html>`;
+
+  const dl = await win.webContents.executeJavaScript(`(async () => {
+    document.getElementById('addBtn').click();
+    document.getElementById('fTitle').value = 'Gerador DL';
+    document.querySelector('#srcSeg .seg-b[data-src="paste"]').click();
+    document.getElementById('fHtml').value = ${JSON.stringify(downloadPage)};
+    document.getElementById('modalSave').click();
+    await new Promise((r) => setTimeout(r, 1200));
+    const frame = document.querySelector('.view.on iframe');
+    const btn = frame && frame.contentDocument ? frame.contentDocument.getElementById('go') : null;
+    if (btn) btn.click();
+    await new Promise((r) => setTimeout(r, 2000));
+    const res = await window.mist.listCategories();
+    const cat = res.data.categories.find((c) => c.title === 'Gerador DL');
+    return { clicked: !!btn, id: cat ? cat.id : null, slots: document.querySelectorAll('.slot').length };
+  })()`);
+
+  const dlFile = path.join(tmpUserData, 'downloads', 'lista.txt');
+  check('ferramenta dispara o download', dl.clicked === true, dl);
+  check('ficheiro aparece no destino', fs.existsSync(dlFile), dlFile);
+  if (fs.existsSync(dlFile)) {
+    check('conteúdo do download correto', fs.readFileSync(dlFile, 'utf8').includes('alpha'), fs.readFileSync(dlFile, 'utf8').trim());
+  }
+
+  await win.webContents.executeJavaScript(`(() => {
+    const frame = document.querySelector('.view.on iframe');
+    const btn = frame && frame.contentDocument ? frame.contentDocument.getElementById('go') : null;
+    if (btn) btn.click();
+    return true;
+  })()`);
+  await new Promise((r) => setTimeout(r, 1800));
+  check('segundo download não sobrescreve o primeiro',
+    fs.existsSync(path.join(tmpUserData, 'downloads', 'lista (1).txt')),
+    fs.readdirSync(path.join(tmpUserData, 'downloads')));
+
+  if (dl.id) {
+    await win.webContents.executeJavaScript(`window.mist.deleteCategory(${JSON.stringify(dl.id)})`);
   }
 
   const storeJson = JSON.parse(fs.readFileSync(path.join(tmpUserData, 'categories.json'), 'utf8'));

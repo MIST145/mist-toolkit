@@ -9,6 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { ipcMain, dialog, shell } = require('electron');
 const store = require('./categories-store');
+const { revealDownload } = require('./downloads');
 
 const CHANNELS = [
   'categories:list',
@@ -17,7 +18,8 @@ const CHANNELS = [
   'categories:reorder',
   'dialog:pick-html-file',
   'fs:read-html',
-  'app:open-data-folder'
+  'app:open-data-folder',
+  'downloads:reveal'
 ];
 
 function wrap(channel, handler) {
@@ -99,6 +101,12 @@ function registerIpcHandlers(getWindow) {
       value: `html/${path.basename(chosen)}`,
       size: fs.statSync(chosen).size
     };
+  });
+
+  wrap('downloads:reveal', async (filePath) => {
+    const ok = revealDownload(filePath);
+    if (!ok) throw Object.assign(new Error('Esse ficheiro não foi descarregado nesta sessão.'), { expose: true });
+    return { ok: true };
   });
 
   wrap('app:open-data-folder', async () => {

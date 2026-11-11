@@ -7,6 +7,7 @@ const store = require('./categories-store');
 const { registerIpcHandlers } = require('./ipc-handlers');
 const { buildMenu } = require('./menu');
 const { attachShortcuts } = require('./shortcuts');
+const { attachDownloads } = require('./downloads');
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
@@ -81,6 +82,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     await store.init();
     registerIpcHandlers(getWindow);
+    attachDownloads(getWindow);
     buildMenu(getWindow);
     createWindow();
 

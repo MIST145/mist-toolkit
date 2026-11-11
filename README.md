@@ -140,6 +140,16 @@ mist-toolkit/
 
 ---
 
+## Downloads
+
+As ferramentas podem gerar ficheiros (listas, `.lua`, `.txt`, JSON) e os sites das categorias Link também podem ter botões de download. O processo main trata disso em `src/main/downloads.js`:
+
+- Ao iniciar um download abre o diálogo nativo **Guardar como**, já na pasta de transferências e com o nome sugerido pela página. Descarregar nunca fica silencioso.
+- Se a página usar `Blob` + `<a download>`, `Content-Disposition: attachment` ou `window.open` para um ficheiro, o pedido passa pelo `session.on('will-download')` e é apanhado da mesma forma — tanto nos `<iframe>` das categorias HTML como nos `<webview>` das categorias Link.
+- No fim aparece um toast na app com **Abrir pasta** (`shell.showItemInFolder`). Só caminhos guardados nesta sessão podem ser revelados.
+- Cancelar o diálogo cancela o download; um download falhado gera um toast de erro com o motivo.
+- `MIST_DOWNLOAD_AUTOSAVE=1` salta o diálogo e guarda na pasta de transferências com nome único (`lista (1).txt`); é o modo usado pelo smoke test.
+
 ## Segurança
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webviewTag: true`.
@@ -147,6 +157,8 @@ mist-toolkit/
 - Todas as entradas IPC são validadas no main: títulos, tipos, URLs (`http`/`https` apenas), tamanho máximo do HTML (8 MB), ícones sanitizados.
 - Caminhos de ficheiros resolvidos e limitados à pasta `html/` (sem `..`, sem absolutos, só `.html`/`.htm`).
 - Webviews sem `preload` e sem Node; navegação para fora do ficheiro local é bloqueada.
+- O CSP do renderer é permissivo de propósito (`https:`/`http:`, inline, `unsafe-eval`): os `<iframe srcdoc>` das categorias herdam essa política e as ferramentas trazem fontes e bibliotecas de CDNs (o Image Finder, por exemplo, carrega `@fontsource` de `cdn.jsdelivr.net`). O isolamento vem de `contextIsolation` + `sandbox` + ausência de Node no renderer, não do CSP.
+- Downloads são decididos no main: o renderer só recebe eventos de progresso e não pode escrever ficheiros.
 - O token do GitHub nunca é escrito no código, no repositório ou nos logs.
 
 ---

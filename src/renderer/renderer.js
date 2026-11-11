@@ -378,7 +378,7 @@ async function ensureView(category) {
     }
     const iframe = document.createElement('iframe');
     iframe.setAttribute('title', category.title);
-    iframe.setAttribute('allow', 'clipboard-write; clipboard-read; downloads');
+    iframe.setAttribute('allow', 'clipboard-write; clipboard-read');
     iframe.srcdoc = withShim(res.data.html);
     entry.node = iframe;
     section.appendChild(iframe);
@@ -688,15 +688,34 @@ async function doDelete() {
 
 /* ═══════════════════ toasts ═══════════════════ */
 
-function toast(message, kind) {
+function toast(message, kind, action) {
   const node = document.createElement('div');
   node.className = 'toast ' + (kind === 'err' ? 'err' : 'ok');
-  node.textContent = message;
+
+  const text = document.createElement('span');
+  text.textContent = message;
+  node.appendChild(text);
+
+  const life = action ? 9000 : 3200;
+
+  if (action && typeof action.onClick === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-act';
+    btn.textContent = action.label || 'Abrir';
+    btn.addEventListener('click', () => {
+      action.onClick();
+      node.classList.add('out');
+      setTimeout(() => node.remove(), 260);
+    });
+    node.appendChild(btn);
+  }
+
   el.toasts.appendChild(node);
   setTimeout(() => {
     node.classList.add('out');
     setTimeout(() => node.remove(), 260);
-  }, 3200);
+  }, life);
 }
 
 /* ═══════════════════ eventos ═══════════════════ */
@@ -792,6 +811,23 @@ function bindUi() {
     if (/^<svg[\s>]/i.test(svg) && /<\/svg>\s*$/i.test(svg)) {
       state.icon = svg;
       updateIconPreview();
+    }
+  });
+
+  api.onDownloadProgress((payload) => {
+    if (!payload || !payload.state) return;
+
+    if (payload.state === 'completed') {
+      toast('Descarregado: ' + payload.name, 'ok', {
+        label: 'Abrir pasta',
+        onClick: () => api.revealDownload(payload.path)
+      });
+      return;
+    }
+
+    if (payload.state === 'failed') {
+      const reason = payload.reason === 'cancelled' ? 'cancelado' : payload.reason || 'erro';
+      toast('Download falhou: ' + payload.name + ' (' + reason + ')', 'err');
     }
   });
 
