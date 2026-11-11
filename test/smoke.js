@@ -21,6 +21,10 @@ const { registerIpcHandlers } = require('../src/main/ipc-handlers');
 const { buildMenu } = require('../src/main/menu');
 const { attachShortcuts } = require('../src/main/shortcuts');
 const { attachDownloads } = require('../src/main/downloads');
+const { registerScheme, attachCategoryProtocol } = require('../src/main/category-protocol');
+
+// tem de acontecer antes de app.whenReady()
+registerScheme();
 
 app.commandLine.appendSwitch('no-sandbox');
 const tmpUserData = path.join(os.tmpdir(), 'mist-smoke-' + Date.now());
@@ -41,6 +45,7 @@ function check(label, condition, extra) {
 
 app.whenReady().then(async () => {
   await store.init();
+  attachCategoryProtocol(store);
 
   const win = new BrowserWindow({
     width: 1280,
@@ -63,6 +68,9 @@ app.whenReady().then(async () => {
   buildMenu(() => win);
   attachShortcuts(win);
   attachDownloads(() => win);
+
+  const appFrames = () => win.webContents.mainFrame.framesInSubtree.filter((f) => f.url.startsWith('mist-app://category/'));
+  const frameFor = (categoryId) => appFrames().find((f) => f.url.includes('/' + categoryId + '/')) || null;
 
   await win.loadFile(path.join(__dirname, '..', 'src', 'renderer', 'index.html'));
   await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -136,28 +144,28 @@ app.whenReady().then(async () => {
 
   /* ── UI: conteúdo do iframe, atalhos, menu nativo, fluxo de formulário ── */
 
-  const inner = await win.webContents.executeJavaScript(`(() => {
-    const f = document.querySelector('.view.on iframe');
-    const doc = f && f.contentDocument;
-    return {
-      loaded: !!doc,
-      title: doc ? doc.title : null,
-      dropZone: !!(doc && doc.getElementById('dropZone')),
-      hasClipboardShim: !!(doc && doc.querySelector('script'))
-    };
-  })()`);
-  check('iframe do File Scanner carregou', inner.loaded && inner.dropZone, inner);
+  const innerFrame = appFrames().find((f) => f.url.includes('/scanner/')) || appFrames()[0];
+  const inner = innerFrame
+    ? await innerFrame.executeJavaScript(`({ title: document.title, dropZone: !!document.getElementById('dropZone'), scripts: document.scripts.length })`)
+    : {};
+
+  check('categoria é servida por mist-app://', appFrames().length >= 1, appFrames().map((f) => f.url));
+  check('iframe do File Scanner carregou', inner.dropZone === true, inner);
   check('título interno correto', inner.title === 'MIST — File Scanner', inner.title);
+  check('shim de clipboard injetado', (inner.scripts || 0) >= 2, inner.scripts);
 
   win.webContents.sendInputEvent({ type: 'keyDown', keyCode: '2', modifiers: ['alt'] });
   win.webContents.sendInputEvent({ type: 'keyUp', keyCode: '2', modifiers: ['alt'] });
   await new Promise((r) => setTimeout(r, 700));
   const altKey = await win.webContents.executeJavaScript(`(() => {
     const active = document.querySelector('.item.on');
-    const frame = document.querySelector('.view.on iframe');
-    return { active: active ? active.textContent : null, title: frame && frame.contentDocument ? frame.contentDocument.title : null };
+    return { active: active ? active.textContent : null };
   })()`);
-  check('Alt+2 muda de categoria', /List Converter/.test(altKey.active || '') && /converter/i.test(altKey.title || ''), altKey);
+  const converterFrame = appFrames().find((f) => f.url.includes('/converter/'));
+  const converterTitle = converterFrame ? await converterFrame.executeJavaScript('document.title') : null;
+  check('Alt+2 muda de categoria',
+    /List Converter/.test(altKey.active || '') && /converter/i.test(converterTitle || ''),
+    { ...altKey, converterTitle });
 
   win.webContents.send('menu:category', 'new');
   await new Promise((r) => setTimeout(r, 400));
@@ -295,28 +303,23 @@ app.whenReady().then(async () => {
     document.getElementById('fHtml').value = ${JSON.stringify(downloadPage)};
     document.getElementById('modalSave').click();
     await new Promise((r) => setTimeout(r, 1200));
-    const frame = document.querySelector('.view.on iframe');
-    const btn = frame && frame.contentDocument ? frame.contentDocument.getElementById('go') : null;
-    if (btn) btn.click();
-    await new Promise((r) => setTimeout(r, 2000));
     const res = await window.mist.listCategories();
     const cat = res.data.categories.find((c) => c.title === 'Gerador DL');
-    return { clicked: !!btn, id: cat ? cat.id : null, slots: document.querySelectorAll('.slot').length };
+    return { id: cat ? cat.id : null, slots: document.querySelectorAll('.slot').length };
   })()`);
 
+  const dlFrame = dl.id ? frameFor(dl.id) : null;
+  const dlClicked = dlFrame ? await dlFrame.executeJavaScript(`(() => { const b = document.getElementById('go'); if (b) b.click(); return !!b; })()`) : false;
+  await new Promise((r) => setTimeout(r, 2000));
+
   const dlFile = path.join(tmpUserData, 'downloads', 'lista.txt');
-  check('ferramenta dispara o download', dl.clicked === true, dl);
+  check('ferramenta dispara o download', dlClicked === true, { dlClicked, frame: dlFrame && dlFrame.url });
   check('ficheiro aparece no destino', fs.existsSync(dlFile), dlFile);
   if (fs.existsSync(dlFile)) {
     check('conteúdo do download correto', fs.readFileSync(dlFile, 'utf8').includes('alpha'), fs.readFileSync(dlFile, 'utf8').trim());
   }
 
-  await win.webContents.executeJavaScript(`(() => {
-    const frame = document.querySelector('.view.on iframe');
-    const btn = frame && frame.contentDocument ? frame.contentDocument.getElementById('go') : null;
-    if (btn) btn.click();
-    return true;
-  })()`);
+  if (dlFrame) await dlFrame.executeJavaScript(`(() => { const b = document.getElementById('go'); if (b) b.click(); return true; })()`);
   await new Promise((r) => setTimeout(r, 1800));
   check('segundo download não sobrescreve o primeiro',
     fs.existsSync(path.join(tmpUserData, 'downloads', 'lista (1).txt')),
@@ -326,8 +329,112 @@ app.whenReady().then(async () => {
     await win.webContents.executeJavaScript(`window.mist.deleteCategory(${JSON.stringify(dl.id)})`);
   }
 
-  const storeJson = JSON.parse(fs.readFileSync(path.join(tmpUserData, 'categories.json'), 'utf8'));
-  check('categories.json legível', Array.isArray(storeJson.categories) && storeJson.categories.length === 5, storeJson.categories?.length);
+  /* ── protocolo mist-app://: caminhos relativos e isolamento ── */
+
+  const htmlDir = path.join(tmpUserData, 'html');
+  fs.writeFileSync(path.join(htmlDir, 'rel-tool.css'), 'body{background:rgb(1, 2, 3)}');
+  fs.mkdirSync(path.join(htmlDir, 'img'), { recursive: true });
+  fs.writeFileSync(path.join(htmlDir, 'img', 'logo.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#0f0"/></svg>');
+  fs.writeFileSync(path.join(htmlDir, 'rel-tool.js'), 'window.__relJsRan = true;');
+  fs.writeFileSync(path.join(htmlDir, 'rel-tool.html'), `<!DOCTYPE html>
+<html><head><title>Relativos</title><link rel="stylesheet" href="./rel-tool.css"></head>
+<body><h1 id="t">relativos</h1><img id="logo" src="./img/logo.svg"><script src="./rel-tool.js"></script></body></html>`);
+
+  const rel = await store.save({ title: 'Relativos', type: 'html', value: 'html/rel-tool.html' });
+  const relId = rel.category.id;
+
+  win.reload();
+  await new Promise((r) => setTimeout(r, 2000));
+
+  // a vista tem de estar na categoria nova para o iframe existir
+  const relOpened = await win.webContents.executeJavaScript(`(() => {
+    const slot = [...document.querySelectorAll('.slot')].find((s) => s.dataset.id === ${JSON.stringify(relId)});
+    if (slot) slot.querySelector('.item').click();
+    return !!slot;
+  })()`);
+  await new Promise((r) => setTimeout(r, 1500));
+  check('categoria "Relativos" está na sidebar depois do reload', relOpened === true, relOpened);
+
+  const relFrame = frameFor(relId);
+  const relChecks = relFrame
+    ? await relFrame.executeJavaScript(`({
+        bg: getComputedStyle(document.body).backgroundColor,
+        imgWidth: (document.getElementById('logo') || {}).naturalWidth || 0,
+        jsRan: window.__relJsRan === true,
+        parentMist: (() => { try { return typeof parent.mist; } catch (e) { return 'blocked:' + e.name; } })()
+      })`)
+    : {};
+
+  check('CSS ao lado do html carrega (caminhos relativos)', relChecks.bg === 'rgb(1, 2, 3)', relChecks.bg);
+  check('imagem em subpasta carrega', relChecks.imgWidth === 10, relChecks.imgWidth);
+  check('script relativo corre', relChecks.jsRan === true, relChecks.jsRan);
+  check('categoria não alcança o shell (cross-origin)',
+    typeof relChecks.parentMist === 'string' && relChecks.parentMist.startsWith('blocked'),
+    relChecks.parentMist);
+
+  /* ── importar .html de fora para a biblioteca ── */
+
+  const outsidePath = path.join(os.tmpdir(), 'mist-fora-' + Date.now() + '.html');
+  fs.writeFileSync(outsidePath, '<!DOCTYPE html><html><head><title>Fora</title></head><body>fora</body></html>');
+  const imported = await store.importHtmlFile(outsidePath);
+  check('importa .html de qualquer pasta', imported.copied === true && imported.value.startsWith('html/'), imported);
+  check('cópia existe na pasta html/', fs.existsSync(path.join(htmlDir, path.basename(imported.value))), imported.name);
+
+  const dropped = await win.webContents.executeJavaScript(`(async () => {
+    const res = await window.mist.importDroppedFiles([
+      { name: 'Nova_Ferramenta.html', content: '<!DOCTYPE html><html><head><title>Nova</title></head><body>nova</body></html>' }
+    ]);
+    if (!res.ok) return { ok: false, error: res.error };
+    return { ok: true, title: res.data.created[0].title, id: res.data.created[0].id };
+  })()`);
+  check('drop de .html cria categoria', dropped.ok === true && dropped.title === 'Nova Ferramenta', dropped);
+
+  /* ── substituir o HTML de uma categoria existente ── */
+
+  fs.writeFileSync(path.join(htmlDir, 'rel-tool-2.html'),
+    '<!DOCTYPE html><html><head><title>Relativos 2</title></head><body>v2</body></html>');
+  const replaced = await store.save({ id: relId, title: 'Relativos', type: 'html', value: 'html/rel-tool-2.html' });
+  check('substituir HTML aponta para o ficheiro novo', replaced.category.value === 'html/rel-tool-2.html', replaced.category.value);
+  check('HTML antigo é removido do disco', !fs.existsSync(path.join(htmlDir, 'rel-tool.html')), 'rel-tool.html');
+
+  /* ── Ctrl+K ── */
+
+  const palette = await win.webContents.executeJavaScript(`(async () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    const open = !document.getElementById('paletteOverlay').hidden;
+    const input = document.getElementById('paletteInput');
+    input.value = 'converter';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 120));
+    const items = [...document.querySelectorAll('#paletteList .palette-item')].map((b) => b.textContent.trim());
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await new Promise((r) => setTimeout(r, 700));
+    return {
+      open,
+      items,
+      active: (document.querySelector('.item.on') || {}).textContent || null,
+      closed: document.getElementById('paletteOverlay').hidden
+    };
+  })()`);
+  check('Ctrl+K abre a paleta', palette.open === true && palette.items.length === 1, palette.items);
+  check('Enter na paleta abre a categoria', /List Converter/.test(palette.active || '') && palette.closed === true, palette.active);
+
+  /* ── backup do categories.json ── */
+
+  const storeFile = path.join(tmpUserData, 'categories.json');
+  const beforeCorrupt = store.list().length;
+  fs.writeFileSync(storeFile, '{ isto nao e json');
+  const recovered = await store.init();
+  const notice = store.getRecoveryNotice();
+  check('backup recupera categories.json inválido', recovered.length === beforeCorrupt && notice.length > 0,
+    { recuperadas: recovered.length, antes: beforeCorrupt, aviso: notice.slice(0, 50) });
+  check('ficheiro corrompido fica guardado',
+    fs.readdirSync(tmpUserData).some((f) => f.includes('.corrupt-')),
+    fs.readdirSync(tmpUserData).filter((f) => f.includes('corrupt')));
+
+  const storeJson = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
+  check('categories.json legível', Array.isArray(storeJson.categories) && storeJson.categories.length === store.list().length, storeJson.categories?.length);
 
   console.log('\n' + (failures === 0 ? '✔ SMOKE TEST OK' : `✖ ${failures} falha(s)`));
   app.exit(failures === 0 ? 0 : 1);

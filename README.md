@@ -71,7 +71,8 @@ Três caminhos, todos para o **mesmo** formulário:
 |---|---|
 | Sidebar | botão `+` (Nova categoria) |
 | Sidebar | ícones de lápis / caixote que aparecem ao passar o rato sobre um item |
-| Menu nativo | **Categorias → Nova / Editar selecionada / Eliminar selecionada** (`Ctrl+N`, `Ctrl+E`) |
+| Menu nativo | **Categorias → Nova / Editar selecionada / Eliminar selecionada / Ir para…** (`Ctrl+N`, `Ctrl+E`, `Ctrl+K`) |
+| Teclado | `Ctrl+K` abre a paleta para saltar para qualquer categoria (`↑` `↓` + `Enter`) |
 
 - **Reordenar**: arrasta um item na sidebar. A nova ordem é gravada imediatamente em `categories.json`.
 - **Atalhos**: `Alt+1` … `Alt+9` seguem a ordem atual da sidebar e funcionam mesmo com o foco dentro da ferramenta ou do webview.
@@ -81,9 +82,20 @@ Três caminhos, todos para o **mesmo** formulário:
 
 **HTML local** — duas origens no formulário:
 1. *Colar código*: colas o HTML completo num `<textarea>`; ao guardar é escrito um novo ficheiro em `html/`.
-2. *Ficheiro existente*: abre o explorador nativo do Windows já dentro da pasta `html/` e escolhe um `.html` que lá tenhas posto.
+2. *Ficheiro*: abre o explorador nativo do Windows. Aceita um `.html` de **qualquer pasta** (Downloads, Ambiente de Trabalho): se estiver fora de `html/`, é copiado para lá; se já estiver dentro, é usado no sítio, incluindo subpastas.
 
-Cada categoria HTML corre isolada no seu `<iframe srcdoc>` (com o shim de clipboard injetado), exatamente como no original.
+Também podes **arrastar um `.html` para cima da sidebar** e a categoria é criada com o nome do ficheiro; depois editas título, ícone e cor.
+
+Ao editar uma categoria HTML, escolher outro ficheiro **substitui** o HTML: a categoria mantém id, título, ícone, cor e posição, e o ficheiro antigo é apagado (se mais nenhuma categoria o usar).
+
+### Como as categorias HTML são servidas
+
+Cada categoria é um documento servido pelo protocolo interno `mist-app://category/<id>/`, a partir de `userData/html/`:
+
+- **Caminhos relativos funcionam**: a ferramenta pode carregar `./style.css`, `./app.js`, `./img/logo.png` ou `./dados.json` ao lado do ficheiro. Subpastas também.
+- O HTML é lido do disco a cada pedido (`cache-control: no-store`), por isso editar o ficheiro fora da app reflete-se no próximo recarregar.
+- A categoria fica **cross-origin** em relação ao shell: não alcança `parent.mist`, e cada uma tem o seu próprio `localStorage`.
+- O shim de clipboard continua a ser injetado no HTML servido.
 
 **Link externo** — colas um URL `http(s)://` e a página abre **dentro da aplicação** num `<webview>` dedicado àquela categoria (nunca no browser do sistema). Se a página falhar, aparece um cartão com "Tentar de novo" e "Editar categoria".
 
@@ -115,7 +127,10 @@ mist-toolkit/
 │   │   ├── menu.js               # menu nativo
 │   │   ├── categories-store.js   # JSON + pasta html/, escrita atómica
 │   │   ├── ipc-handlers.js       # todos os canais IPC, validados
-│   │   └── shortcuts.js          # Alt+1..9 (mesmo dentro de iframe/webview)
+│   │   ├── shortcuts.js          # Alt+1..9 (mesmo dentro de iframe/webview)
+│   │   ├── category-protocol.js  # mist-app:// (serve as categorias de html/)
+│   │   ├── shim.js               # shim de clipboard injetado no HTML servido
+│   │   └── downloads.js          # will-download: Guardar como + toasts
 │   ├── preload/preload.js        # contextBridge → window.mist
 │   └── renderer/
 │       ├── index.html
@@ -135,7 +150,8 @@ mist-toolkit/
 | `categories:delete` | eliminar (+ o `.html` associado, se já ninguém o usar) |
 | `categories:reorder` | gravar a nova ordem do drag-and-drop |
 | `dialog:pick-html-file` | explorador nativo restrito a `html/` |
-| `fs:read-html` | ler o `.html` de uma categoria para injetar no iframe |
+| `fs:read-html` | ler o `.html` de uma categoria (pré-check antes de montar a vista) |
+| `categories:import-files` | criar categorias a partir de `.html` largados na sidebar |
 | `app:open-data-folder` | abrir a pasta de dados |
 
 ---
@@ -157,7 +173,9 @@ As ferramentas podem gerar ficheiros (listas, `.lua`, `.txt`, JSON) e os sites d
 - Todas as entradas IPC são validadas no main: títulos, tipos, URLs (`http`/`https` apenas), tamanho máximo do HTML (8 MB), ícones sanitizados.
 - Caminhos de ficheiros resolvidos e limitados à pasta `html/` (sem `..`, sem absolutos, só `.html`/`.htm`).
 - Webviews sem `preload` e sem Node; navegação para fora do ficheiro local é bloqueada.
-- O CSP do renderer é permissivo de propósito (`https:`/`http:`, inline, `unsafe-eval`): os `<iframe srcdoc>` das categorias herdam essa política e as ferramentas trazem fontes e bibliotecas de CDNs (o Image Finder, por exemplo, carrega `@fontsource` de `cdn.jsdelivr.net`). O isolamento vem de `contextIsolation` + `sandbox` + ausência de Node no renderer, não do CSP.
+- O shell tem CSP restrito (`default-src 'none'`), porque as categorias já não herdam a política: são documentos servidos por `mist-app://` e podem carregar CDNs (o Image Finder usa `@fontsource` de `cdn.jsdelivr.net`).
+- Isolamento: as categorias são cross-origin em relação ao shell (verificado em `test/smoke.js`), não alcançam `parent.mist`, e o único canal que têm com o main é o protocolo, que serve ficheiros de `html/` e recusa tudo o resto.
+- `categories.json` tem backup: cada escrita guarda a versão anterior em `categories.json.bak`. Se o ficheiro principal ficar inválido, é renomeado para `categories.json.corrupt-<data>.json`, o backup é recuperado e a app avisa no arranque.
 - Downloads são decididos no main: o renderer só recebe eventos de progresso e não pode escrever ficheiros.
 - O token do GitHub nunca é escrito no código, no repositório ou nos logs.
 

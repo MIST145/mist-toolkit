@@ -8,6 +8,10 @@ const { registerIpcHandlers } = require('./ipc-handlers');
 const { buildMenu } = require('./menu');
 const { attachShortcuts } = require('./shortcuts');
 const { attachDownloads } = require('./downloads');
+const { registerScheme, attachCategoryProtocol } = require('./category-protocol');
+
+// tem de correr antes de app.whenReady()
+registerScheme();
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
@@ -81,10 +85,18 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     await store.init();
+    attachCategoryProtocol(store);
     registerIpcHandlers(getWindow);
     attachDownloads(getWindow);
     buildMenu(getWindow);
     createWindow();
+
+    const notice = store.getRecoveryNotice();
+    if (notice) {
+      mainWindow.webContents.once('did-finish-load', () => {
+        mainWindow.webContents.send('store:notice', { message: notice });
+      });
+    }
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

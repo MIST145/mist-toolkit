@@ -114,19 +114,21 @@ function normalizeUrl(value) {
 
 /** Resolve um caminho relativo ("html/x.html") dentro da pasta gerida. */
 function resolveInsideHtmlDir({ htmlDir }, relative) {
+  const root = path.resolve(htmlDir);
   const cleaned = String(relative || '')
     .replace(/\\/g, '/')
     .replace(/^\/+/, '')
     .replace(/^html\//, '');
-  if (!cleaned || cleaned.includes('..') || path.isAbsolute(cleaned)) {
+  if (!cleaned || path.isAbsolute(cleaned) || cleaned.split('/').includes('..')) {
     fail('Caminho de ficheiro inválido.');
   }
   if (!/\.html?$/i.test(cleaned)) fail('O ficheiro tem de ser .html ou .htm.');
-  const absolute = path.resolve(htmlDir, cleaned);
-  if (absolute !== path.join(htmlDir, path.basename(absolute)) || !absolute.startsWith(htmlDir + path.sep)) {
+  const absolute = path.resolve(root, cleaned);
+  if (!absolute.startsWith(root + path.sep)) {
     fail('O ficheiro tem de estar dentro da pasta html/.');
   }
-  return { absolute, relative: `${HTML_DIR}/${path.basename(absolute)}` };
+  const rel = path.relative(root, absolute).split(path.sep).join('/');
+  return { absolute, relative: `${HTML_DIR}/${rel}` };
 }
 
 function normalizeCategory(raw) {
@@ -151,10 +153,18 @@ async function readStoreRaw(file) {
   return list.map(normalizeCategory);
 }
 
+const BACKUP_SUFFIX = '.bak';
+
 async function writeStore(file, categories) {
   const payload = JSON.stringify({ version: 1, categories }, null, 2);
   const tmp = `${file}.${process.pid}.tmp`;
   await fsp.writeFile(tmp, payload, 'utf8');
+  // guarda o ficheiro que vai ser substituído: é a rede de segurança
+  try {
+    if (fs.existsSync(file)) await fsp.copyFile(file, file + BACKUP_SUFFIX);
+  } catch (err) {
+    console.warn('[categories-store] não consegui criar o backup:', err.message);
+  }
   await fsp.rename(tmp, file);
 }
 
@@ -185,16 +195,46 @@ async function ensureSeeded() {
   return paths();
 }
 
+let recoveryNotice = '';
+
 async function init() {
   const { storeFile } = await ensureSeeded();
+  recoveryNotice = '';
+
   try {
     cache = await readStoreRaw(storeFile);
+    return cache;
   } catch (err) {
-    console.error('[categories-store] categories.json ilegível, a recomeçar:', err.message);
-    cache = [];
-    await writeStore(storeFile, cache);
+    console.error('[categories-store] categories.json ilegível:', err.message);
   }
+
+  // nunca apagar o que está lá: guarda o inválido e tenta o backup
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const corruptPath = `${storeFile}.corrupt-${stamp}.json`;
+  try {
+    await fsp.rename(storeFile, corruptPath);
+  } catch (err) {
+    console.warn('[categories-store] não consegui preservar o ficheiro inválido:', err.message);
+  }
+
+  try {
+    cache = await readStoreRaw(storeFile + BACKUP_SUFFIX);
+    await writeStore(storeFile, cache);
+    recoveryNotice = `O categories.json estava inválido. Recuperei ${cache.length} categoria(s) do backup; o ficheiro antigo ficou em ${path.basename(corruptPath)}.`;
+    console.log('[categories-store] recuperado do backup');
+    return cache;
+  } catch (err) {
+    console.warn('[categories-store] backup indisponível:', err.message);
+  }
+
+  cache = [];
+  await writeStore(storeFile, cache);
+  recoveryNotice = `O categories.json estava inválido e não havia backup utilizável. O ficheiro antigo ficou em ${path.basename(corruptPath)} e comecei com a lista vazia.`;
   return cache;
+}
+
+function getRecoveryNotice() {
+  return recoveryNotice;
 }
 
 function list() {
@@ -212,6 +252,8 @@ async function save(input = {}) {
   const existing = input.id ? getById(input.id) : null;
   if (input.id && !existing) fail('Categoria não encontrada.');
   if (cache.length >= 40) fail('Limite de 40 categorias atingido.');
+
+  const previousValue = existing && existing.type === 'html' ? existing.value : null;
 
   const title = validateTitle(input.title);
   const subtitle = sanitizeSubtitle(input.subtitle);
@@ -254,6 +296,21 @@ async function save(input = {}) {
   }
 
   await writeStore(storeFile, cache);
+
+  // o HTML antigo deixou de ser usado (substituição ou mudança para link)
+  const currentValue = type === 'html' ? value : null;
+  if (previousValue && previousValue !== currentValue) {
+    const stillUsed = cache.some((c) => c.type === 'html' && c.value === previousValue);
+    if (!stillUsed) {
+      try {
+        const { absolute } = resolveInsideHtmlDir({ htmlDir }, previousValue);
+        if (fs.existsSync(absolute)) await fsp.unlink(absolute);
+      } catch (err) {
+        console.warn('[categories-store] não removi o HTML substituído:', err.message);
+      }
+    }
+  }
+
   return { category: { ...saved }, categories: list() };
 }
 
@@ -297,6 +354,53 @@ async function reorder(ids) {
   return { categories: list() };
 }
 
+function uniqueFileName(dir, name) {
+  const ext = path.extname(name);
+  const base = path.basename(name, ext) || 'ferramenta';
+  let candidate = `${base}${ext}`;
+  let index = 1;
+  while (fs.existsSync(path.join(dir, candidate))) candidate = `${base}-${index++}${ext}`;
+  return candidate;
+}
+
+/** Copia um .html de qualquer pasta do sistema para html/ (sem duplicar se já lá estiver). */
+async function importHtmlFile(sourcePath) {
+  const { htmlDir } = paths();
+  const root = path.resolve(htmlDir);
+  await fsp.mkdir(root, { recursive: true });
+
+  const absolute = path.resolve(String(sourcePath || ''));
+  const stat = await fsp.stat(absolute).catch(() => null);
+  if (!stat || !stat.isFile()) fail('Ficheiro não encontrado.');
+  if (!/\.html?$/i.test(absolute)) fail('Escolhe um ficheiro .html ou .htm.');
+
+  if (absolute.startsWith(root + path.sep)) {
+    const rel = path.relative(root, absolute).split(path.sep).join('/');
+    return { name: path.basename(absolute), value: `${HTML_DIR}/${rel}`, copied: false };
+  }
+
+  if (stat.size > MAX_HTML_BYTES) fail('O ficheiro é demasiado grande (máx. 8 MB).');
+  const fileName = uniqueFileName(root, path.basename(absolute));
+  await fsp.copyFile(absolute, path.join(root, fileName));
+  return { name: fileName, value: `${HTML_DIR}/${fileName}`, copied: true };
+}
+
+/** Escreve HTML vindo de um drop (o renderer só tem o conteúdo, não o caminho). */
+async function writeImportedHtml(suggestedName, html) {
+  const { htmlDir } = paths();
+  const root = path.resolve(htmlDir);
+  await fsp.mkdir(root, { recursive: true });
+  if (typeof html !== 'string' || !html.trim()) fail('Ficheiro vazio.');
+  if (html.length > MAX_HTML_BYTES) fail('O ficheiro é demasiado grande (máx. 8 MB).');
+
+  const safe = String(suggestedName || 'ferramenta')
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\.(html?|HTML?)$/i, '');
+  const fileName = uniqueFileName(root, `${slugify(safe)}.html`);
+  await fsp.writeFile(path.join(root, fileName), html, 'utf8');
+  return { name: fileName, value: `${HTML_DIR}/${fileName}` };
+}
+
 async function readHtml(id) {
   const { htmlDir } = paths();
   const category = getById(id);
@@ -320,6 +424,9 @@ module.exports = {
   remove,
   reorder,
   readHtml,
+  importHtmlFile,
+  writeImportedHtml,
+  getRecoveryNotice,
   htmlDirPath,
   resolveInsideHtmlDir,
   sanitizeIcon,

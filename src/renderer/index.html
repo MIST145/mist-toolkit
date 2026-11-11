@@ -5,7 +5,9 @@
 <!-- CSP permissiva de propósito: os <iframe srcdoc> das categorias herdam esta
      política e as ferramentas trazem fontes/libs de CDNs. O isolamento vem de
      contextIsolation + sandbox + ausência de Node no renderer, não do CSP. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: https: http: 'unsafe-inline' 'unsafe-eval'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https: http:; style-src 'self' 'unsafe-inline' https: http:; font-src 'self' data: https: http:; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; connect-src 'self' data: blob: https: http:; frame-src 'self' data: blob: https: http:; worker-src 'self' blob: data:;">
+<!-- O shell corre sozinho e pode ser restrito; as categorias são servidas
+     pelo protocolo mist-app:// como documentos próprios, sem herdar este CSP. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-src mist-app:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIST // Toolkit</title>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -78,7 +80,7 @@
             <input id="fPath" type="text" readonly placeholder="nenhum ficheiro escolhido">
             <button class="btn sm" id="fPick" type="button">Escolher…</button>
           </div>
-          <small class="hint" id="pathHint">Os ficheiros vivem em <code>userData/html/</code>. Abre com Ficheiro → Abrir pasta de dados.</small>
+          <small class="hint" id="pathHint">Podes escolher um <code>.html</code> de qualquer pasta: é copiado para <code>userData/html/</code>. Se já estiver lá, é usado no sítio.</small>
         </div>
       </div>
 
@@ -135,6 +137,14 @@
       <button class="btn ghost" id="confirmCancel" type="button">Cancelar</button>
       <button class="btn danger" id="confirmOk" type="button">Eliminar</button>
     </footer>
+  </div>
+</div>
+
+<!-- ── Ctrl+K: ir para categoria / ação ── -->
+<div class="overlay" id="paletteOverlay" hidden>
+  <div class="modal palette" role="dialog" aria-modal="true" aria-label="Ir para">
+    <input id="paletteInput" type="search" placeholder="Ir para categoria…  (Ctrl+K)" autocomplete="off" spellcheck="false" aria-controls="paletteList">
+    <div class="palette-list" id="paletteList" role="listbox" aria-label="Resultados"></div>
   </div>
 </div>
 

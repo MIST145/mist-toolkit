@@ -54,6 +54,8 @@ function buildMenu(getWindow) {
         { label: 'Editar categoria selecionada…', accelerator: 'CmdOrCtrl+E', click: () => send(getWindow, 'edit') },
         { label: 'Eliminar categoria selecionada…', click: () => send(getWindow, 'delete') },
         { type: 'separator' },
+        { label: 'Ir para categoria…', accelerator: 'CmdOrCtrl+K', click: () => send(getWindow, 'palette') },
+        { type: 'separator' },
         {
           label: 'Reordenar por arrastar na sidebar',
           enabled: false

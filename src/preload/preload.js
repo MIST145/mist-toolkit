@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('mist', {
   deleteCategory: (id) => invoke('categories:delete', id),
   reorderCategories: (ids) => invoke('categories:reorder', ids),
   pickHtmlFile: () => invoke('dialog:pick-html-file'),
+  importDroppedFiles: (files) => invoke('categories:import-files', files),
   readHtml: (id) => invoke('fs:read-html', id),
   openDataFolder: () => invoke('app:open-data-folder'),
   revealDownload: (filePath) => invoke('downloads:reveal', filePath),
@@ -24,6 +25,13 @@ contextBridge.exposeInMainWorld('mist', {
     const listener = (_event, action) => callback(action);
     ipcRenderer.on('menu:category', listener);
     return () => ipcRenderer.removeListener('menu:category', listener);
+  },
+
+  onStoreNotice: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('store:notice', listener);
+    return () => ipcRenderer.removeListener('store:notice', listener);
   },
 
   onDownloadProgress: (callback) => {

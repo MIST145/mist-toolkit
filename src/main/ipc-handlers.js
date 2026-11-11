@@ -19,7 +19,8 @@ const CHANNELS = [
   'dialog:pick-html-file',
   'fs:read-html',
   'app:open-data-folder',
-  'downloads:reveal'
+  'downloads:reveal',
+  'categories:import-files'
 ];
 
 function wrap(channel, handler) {
@@ -75,6 +76,7 @@ function registerIpcHandlers(getWindow) {
     return store.readHtml(id);
   });
 
+  // aceita um .html de qualquer pasta: se estiver fora de html/, é copiado
   wrap('dialog:pick-html-file', async () => {
     const htmlDir = store.htmlDirPath();
     const { canceled, filePaths } = await dialog.showOpenDialog(getWindow() ?? undefined, {
@@ -82,25 +84,52 @@ function registerIpcHandlers(getWindow) {
       defaultPath: htmlDir,
       buttonLabel: 'Escolher',
       properties: ['openFile'],
-      filters: [{ name: 'HTML', extensions: ['html', 'htm'] }]
+      filters: [
+        { name: 'HTML', extensions: ['html', 'htm'] },
+        { name: 'Todos os ficheiros', extensions: ['*'] }
+      ]
     });
     if (canceled || !filePaths?.length) return { canceled: true };
 
-    const chosen = path.resolve(filePaths[0]);
-    const inside = chosen.startsWith(htmlDir + path.sep) && path.dirname(chosen) === htmlDir;
-    if (!inside) {
-      throw Object.assign(
-        new Error(`Escolhe um ficheiro dentro de: ${htmlDir}`),
-        { expose: true }
-      );
-    }
-    if (!fs.existsSync(chosen)) throw Object.assign(new Error('Ficheiro inexistente.'), { expose: true });
+    const imported = await store.importHtmlFile(filePaths[0]);
     return {
       canceled: false,
-      name: path.basename(chosen),
-      value: `html/${path.basename(chosen)}`,
-      size: fs.statSync(chosen).size
+      name: imported.name,
+      value: imported.value,
+      copied: imported.copied,
+      size: fs.statSync(filePaths[0]).size
     };
+  });
+
+  // ficheiros largados na sidebar: só temos o conteúdo, o caminho fica no main
+  wrap('categories:import-files', async (files) => {
+    if (!Array.isArray(files) || !files.length) {
+      throw Object.assign(new Error('Nada para importar.'), { expose: true });
+    }
+    if (files.length > 10) throw Object.assign(new Error('Máximo de 10 ficheiros de uma vez.'), { expose: true });
+
+    const created = [];
+    for (const file of files) {
+      if (!file || typeof file.content !== 'string') continue;
+      const rawName = String(file.name || 'ferramenta');
+      if (!/\.html?$/i.test(rawName)) continue;
+
+      const { value } = await store.writeImportedHtml(rawName, file.content);
+      const pretty = rawName
+        .replace(/\.html?$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 60);
+      const title = pretty ? pretty.charAt(0).toUpperCase() + pretty.slice(1) : 'Sem título';
+
+      const result = await store.save({ title, subtitle: 'importado', type: 'html', value });
+      created.push(result.category);
+    }
+
+    if (!created.length) throw Object.assign(new Error('Nenhum ficheiro .html válido.'), { expose: true });
+    notify(getWindow());
+    return { created: created.map((c) => ({ id: c.id, title: c.title })), categories: store.list() };
   });
 
   wrap('downloads:reveal', async (filePath) => {
