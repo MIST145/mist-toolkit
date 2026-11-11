@@ -10,7 +10,7 @@ Instalador oficial (compilado no GitHub Actions, runner `windows-latest`):
 
 **https://github.com/MIST145/mist-toolkit/releases/latest**
 
-→ `MIST-Toolkit-Setup-1.0.1.exe` (77.9 MB, Windows x64)
+→ `MIST-Toolkit-Setup-<versão>.exe` (≈78 MB, Windows x64)
 
 Repositório: https://github.com/MIST145/mist-toolkit
 

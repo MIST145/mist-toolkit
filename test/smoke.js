@@ -173,18 +173,32 @@ app.whenReady().then(async () => {
 
   const linkView = await win.webContents.executeJavaScript(`(() => {
     const wv = document.querySelector('.view.on webview');
+    const view = document.querySelector('.view.on');
     const slots = [...document.querySelectorAll('.item')].map(i => i.textContent);
+    const viewH = Math.round(view.getBoundingClientRect().height);
+    let guestH = null;
+    try {
+      const inner = wv && wv.shadowRoot && wv.shadowRoot.querySelector('iframe');
+      guestH = inner ? Math.round(inner.getBoundingClientRect().height) : null;
+    } catch (e) { guestH = 'err:' + e.message; }
     return {
       slots: slots.length,
       hasWebview: !!wv,
       url: wv ? wv.getURL() : null,
       visible: wv ? getComputedStyle(wv).display : null,
+      hostH: wv ? Math.round(wv.getBoundingClientRect().height) : null,
+      viewH: viewH,
+      guestH: guestH,
       activeLabel: (document.querySelector('.item.on') || {}).textContent || null
     };
   })()`);
   check('formulário criou categoria Link', linkView.slots === 6 && linkView.hasWebview, linkView);
   check('webview abriu dentro da app', /example\.com/.test(linkView.url || ''), linkView.url);
-  check('webview visível na vista ativa', linkView.visible === 'inline-flex' || linkView.visible === 'block' || linkView.visible === 'flex', linkView.visible);
+  check('webview visível na vista ativa', linkView.visible === 'flex', linkView.visible);
+  check('host do webview ocupa a janela', linkView.hostH === linkView.viewH, [linkView.hostH, linkView.viewH]);
+  check('guest do webview ocupa a altura toda (>90%)',
+    typeof linkView.guestH === 'number' && linkView.guestH / linkView.viewH > 0.9,
+    [linkView.guestH, linkView.viewH]);
 
   const cleaned = await win.webContents.executeJavaScript(`(async () => {
     const res = await window.mist.listCategories();

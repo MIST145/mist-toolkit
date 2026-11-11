@@ -261,7 +261,7 @@ async function ensureView(category) {
 
   if (category.type === 'link') {
     const webview = document.createElement('webview');
-    webview.className = 'embed';
+    webview.className = 'embed-link';
     webview.setAttribute('allowpopups', 'false');
     webview.src = category.value;
     webview.addEventListener('did-fail-load', (event) => {
