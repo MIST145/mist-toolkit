@@ -85,10 +85,28 @@
         <small class="hint">Abre dentro da app, num <code>&lt;webview&gt;</code> próprio.</small>
       </label>
 
-      <label class="fld">
-        <span>Ícone (SVG, opcional)</span>
-        <textarea id="fIcon" rows="3" spellcheck="false" placeholder="&lt;svg viewBox=&quot;0 0 24 24&quot;&gt;…&lt;/svg&gt;"></textarea>
-      </label>
+      <div class="fld">
+        <span>Ícone</span>
+        <div class="icon-row">
+          <span class="icon-preview" id="iconPreview" aria-hidden="true"></span>
+          <button type="button" class="btn sm ghost" id="iconToggle" aria-expanded="false" aria-controls="iconPanel">Escolher ícone</button>
+          <span class="icon-name" id="iconName">tema</span>
+          <span class="icon-color">
+            <input type="color" id="fColor" value="#00e5ff" aria-label="Cor do ícone">
+            <input type="text" id="fColorHex" maxlength="7" spellcheck="false" autocomplete="off" placeholder="tema" aria-label="Cor do ícone em hexadecimal">
+            <button type="button" class="mini-txt" id="colorReset" title="Voltar à cor do tema">tema</button>
+          </span>
+        </div>
+
+        <div class="icon-panel" id="iconPanel" hidden>
+          <input type="search" id="iconSearch" placeholder="Pesquisar ícones…" autocomplete="off" aria-label="Pesquisar ícones">
+          <div class="icon-grid" id="iconGrid" role="listbox" aria-label="Ícones disponíveis"></div>
+          <details class="icon-adv">
+            <summary>SVG personalizado</summary>
+            <textarea id="fIcon" rows="3" spellcheck="false" placeholder="&lt;svg viewBox=&quot;0 0 24 24&quot;&gt;…&lt;/svg&gt;"></textarea>
+          </details>
+        </div>
+      </div>
 
       <p class="err" id="fErr" hidden></p>
     </div>

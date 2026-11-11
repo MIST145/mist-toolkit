@@ -48,6 +48,7 @@ function registerIpcHandlers(getWindow) {
       type: payload.type,
       value: payload.value,
       icon: payload.icon,
+      color: payload.color,
       html: payload.html
     });
     notify(getWindow());

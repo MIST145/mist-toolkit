@@ -76,6 +76,18 @@ function sanitizeIcon(raw) {
   return svg;
 }
 
+function sanitizeColor(raw) {
+  if (typeof raw !== 'string') return '';
+  const value = raw.trim().toLowerCase();
+  if (!value) return '';
+  const hex = value.startsWith('#') ? value : `#${value}`;
+  if (/^#([0-9a-f]{3})$/.test(hex)) {
+    return '#' + hex.slice(1).split('').map((c) => c + c).join('');
+  }
+  if (/^#([0-9a-f]{6})$/.test(hex)) return hex;
+  return '';
+}
+
 function sanitizeSubtitle(value) {
   return typeof value === 'string' ? value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80) : '';
 }
@@ -125,6 +137,7 @@ function normalizeCategory(raw) {
     title: typeof raw?.title === 'string' ? raw.title.trim() : 'Sem título',
     subtitle: sanitizeSubtitle(raw?.subtitle),
     icon: sanitizeIcon(raw?.icon) || DEFAULT_ICON,
+    color: sanitizeColor(raw?.color),
     type,
     value: typeof raw?.value === 'string' ? raw.value : ''
   };
@@ -204,6 +217,7 @@ async function save(input = {}) {
   const subtitle = sanitizeSubtitle(input.subtitle);
   const type = TYPES.has(input.type) ? input.type : 'html';
   const icon = sanitizeIcon(input.icon) || existing?.icon || DEFAULT_ICON;
+  const color = sanitizeColor(input.color);
 
   let value = '';
 
@@ -232,10 +246,10 @@ async function save(input = {}) {
 
   let saved;
   if (existing) {
-    saved = { ...existing, title, subtitle, icon, type, value };
+    saved = { ...existing, title, subtitle, icon, color, type, value };
     cache = cache.map((c) => (c.id === existing.id ? saved : c));
   } else {
-    saved = { id: crypto.randomUUID(), title, subtitle, icon, type, value };
+    saved = { id: crypto.randomUUID(), title, subtitle, icon, color, type, value };
     cache = [...cache, saved];
   }
 
@@ -309,5 +323,6 @@ module.exports = {
   htmlDirPath,
   resolveInsideHtmlDir,
   sanitizeIcon,
+  sanitizeColor,
   DEFAULT_ICON
 };

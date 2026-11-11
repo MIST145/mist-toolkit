@@ -56,6 +56,8 @@ const state = {
   type: 'html',
   src: 'paste',
   pickedValue: '',
+  icon: '',
+  color: '',
   dragId: null,
   pendingDelete: null
 };
@@ -63,6 +65,8 @@ const state = {
 const el = {};
 ['nav', 'main', 'foot', 'empty', 'emptyAdd', 'addBtn', 'overlay', 'modalTitle', 'modalClose',
  'modalCancel', 'modalSave', 'fTitle', 'fSub', 'fIcon', 'typeSeg', 'srcSeg', 'htmlFields',
+ 'iconPreview', 'iconToggle', 'iconName', 'fColor', 'fColorHex', 'colorReset', 'iconPanel',
+ 'iconSearch', 'iconGrid',
  'pasteWrap', 'fileWrap', 'fHtml', 'fPath', 'fPick', 'linkFields', 'fUrl', 'fErr',
  'confirmOverlay', 'confirmText', 'confirmClose', 'confirmCancel', 'confirmOk', 'toasts']
   .forEach((id) => { el[id] = document.getElementById(id); });
@@ -70,6 +74,100 @@ const el = {};
 const api = window.mist;
 const PENCIL = '<svg viewBox="0 0 24 24"><path d="m4 20 4-1 10-10a2 2 0 0 0-3-3L5 16l-1 4z"/><path d="m14 6 3 3"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
+
+/* ── biblioteca de ícones (todos com o mesmo traço do original) ── */
+const DEFAULT_ICON_SVG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>';
+
+const ICON_LIBRARY = [
+  { id: 'scan', name: 'Scanner', tags: 'lupa procurar pesquisa ficheiros analisar',
+    svg: '<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="11.5" cy="11.5" r="3.5"/><path d="m14.2 14.2 3 3"/></svg>' },
+  { id: 'convert', name: 'Conversor', tags: 'converter lista setas trocar transformar',
+    svg: '<svg viewBox="0 0 24 24"><path d="M4 7h11M4 12h7M4 17h11"/><path d="m16 11 3 3-3 3"/><path d="M19 14h-4"/><path d="m18 5 2 2-2 2"/></svg>' },
+  { id: 'pencil', name: 'Renamer', tags: 'lapis editar renomear escrever',
+    svg: '<svg viewBox="0 0 24 24"><path d="m4 20 4-1 10-10a2 2 0 0 0-3-3L5 16l-1 4z"/><path d="m14 6 3 3"/></svg>' },
+  { id: 'weight', name: 'Peso', tags: 'balança peso items inventario',
+    svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M6 21 8 11h8l2 10z"/><path d="M8 11h8"/></svg>' },
+  { id: 'image', name: 'Imagens', tags: 'imagem foto arte icone',
+    svg: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="14" height="14" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m17 13-3.5-3.5L7 16"/><circle cx="17" cy="17" r="3.5"/><path d="m19.7 19.7 2.3 2.3"/></svg>' },
+  { id: 'translate', name: 'Tradutor', tags: 'traduzir idioma lingua texto',
+    svg: '<svg viewBox="0 0 24 24"><path d="M3 5h9M7.5 5v2"/><path d="M10.5 5c0 4-2.8 7-7 8.5"/><path d="M5.5 9c1 2.6 3 4.6 5.5 5.6"/><path d="m12 20 4-10 4 10M13.5 16h5"/></svg>' },
+  { id: 'file', name: 'Ficheiro', tags: 'documento ficheiro texto',
+    svg: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>' },
+  { id: 'folder', name: 'Pasta', tags: 'diretorio pasta arquivos',
+    svg: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' },
+  { id: 'list', name: 'Lista', tags: 'linhas lista itens indice',
+    svg: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>' },
+  { id: 'code', name: 'Código', tags: 'codigo programar script lua',
+    svg: '<svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg>' },
+  { id: 'terminal', name: 'Terminal', tags: 'consola linha comandos shell',
+    svg: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>' },
+  { id: 'database', name: 'Base de dados', tags: 'dados sql base servidor',
+    svg: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>' },
+  { id: 'link', name: 'Link', tags: 'ligacao url corrente externo',
+    svg: '<svg viewBox="0 0 24 24"><path d="M9.5 14.5a4 4 0 0 1 0-5.7l3-3a4 4 0 0 1 5.7 5.7l-1.8 1.8"/><path d="M14.5 9.5a4 4 0 0 1 0 5.7l-3 3a4 4 0 0 1-5.7-5.7l1.8-1.8"/></svg>' },
+  { id: 'globe', name: 'Web', tags: 'mundo internet site web navegador',
+    svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3z"/></svg>' },
+  { id: 'grid', name: 'Grelha', tags: 'grelha quadrados apps menu',
+    svg: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>' },
+  { id: 'box', name: 'Pacote', tags: 'caixa pacote mod assets',
+    svg: '<svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>' },
+  { id: 'car', name: 'Veículo', tags: 'carro veiculo automovel',
+    svg: '<svg viewBox="0 0 24 24"><path d="M4 16v-3.5L6 8h12l2 4.5V16z"/><path d="M7 12h10"/><circle cx="7.5" cy="16" r="1.5"/><circle cx="16.5" cy="16" r="1.5"/></svg>' },
+  { id: 'map', name: 'Mapa', tags: 'mapa localizacao mundo',
+    svg: '<svg viewBox="0 0 24 24"><path d="m9 4 6 2 5-2v14l-5 2-6-2-5 2V6z"/><path d="M9 4v14M15 6v14"/></svg>' },
+  { id: 'users', name: 'Pessoas', tags: 'utilizadores pessoas equipa',
+    svg: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17.5 15c2.2.5 3.5 2 3.5 5"/></svg>' },
+  { id: 'shield', name: 'Segurança', tags: 'escudo protecao permissao',
+    svg: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>' },
+  { id: 'settings', name: 'Ajustes', tags: 'definicoes ajustes sliders opcoes',
+    svg: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>' },
+  { id: 'bolt', name: 'Rápido', tags: 'raio energia rapido performance',
+    svg: '<svg viewBox="0 0 24 24"><path d="M13 3 5 14h5l-1 7 8-11h-5z"/></svg>' },
+  { id: 'layers', name: 'Camadas', tags: 'camadas niveis stack',
+    svg: '<svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>' },
+  { id: 'book', name: 'Documentação', tags: 'livro manual docs guia',
+    svg: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5V5.5"/></svg>' },
+  { id: 'calc', name: 'Calculadora', tags: 'calculo numeros matematica',
+    svg: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 12h1M12 12h1M16 12h.01M8 16h1M12 16h1M16 16h.01"/></svg>' },
+  { id: 'chart', name: 'Gráfico', tags: 'grafico estatisticas barras dados',
+    svg: '<svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 17v-5M12 17V8M16 17v-3M20 17V6"/></svg>' },
+  { id: 'clock', name: 'Tempo', tags: 'relogio tempo historico',
+    svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' },
+  { id: 'download', name: 'Download', tags: 'descarregar download guardar',
+    svg: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>' },
+  { id: 'upload', name: 'Upload', tags: 'enviar upload carregar',
+    svg: '<svg viewBox="0 0 24 24"><path d="M12 20V9M7 13l5-5 5 5M5 4h14"/></svg>' },
+  { id: 'tag', name: 'Etiqueta', tags: 'etiqueta tag preco',
+    svg: '<svg viewBox="0 0 24 24"><path d="M12 3H4v8l9 9 8-8z"/><circle cx="8" cy="7" r="1.4"/></svg>' },
+  { id: 'cart', name: 'Loja', tags: 'loja carrinho compras items',
+    svg: '<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 10.5A2 2 0 0 0 9.4 16h8.2a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>' },
+  { id: 'star', name: 'Favorito', tags: 'estrela favorito destaque',
+    svg: '<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17.3 6.5 20.2l1.1-6.2L3 9.6l6.3-.9z"/></svg>' },
+  { id: 'bell', name: 'Avisos', tags: 'sino notificacao alerta',
+    svg: '<svg viewBox="0 0 24 24"><path d="M18 15V10a6 6 0 1 0-12 0v5l-2 2h16z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>' },
+  { id: 'lock', name: 'Bloqueado', tags: 'cadeado bloqueio privado',
+    svg: '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/></svg>' },
+  { id: 'camera', name: 'Câmara', tags: 'foto camara captura',
+    svg: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>' },
+  { id: 'music', name: 'Áudio', tags: 'musica som audio',
+    svg: '<svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>' },
+  { id: 'filter', name: 'Filtro', tags: 'filtro funil separar',
+    svg: '<svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>' },
+  { id: 'refresh', name: 'Atualizar', tags: 'recarregar atualizar sincronizar',
+    svg: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>' }
+];
+
+const normIcon = (svg) => String(svg || '').replace(/\s+/g, ' ').trim();
+const iconIdOf = (svg) => (ICON_LIBRARY.find((i) => normIcon(i.svg) === normIcon(svg)) || {}).id || '';
+const iconById = (id) => ICON_LIBRARY.find((i) => i.id === id) || null;
+
+const normalizeHex = (raw) => {
+  const value = String(raw || '').trim().toLowerCase();
+  if (!value) return '';
+  let hex = value.startsWith('#') ? value : '#' + value;
+  if (/^#[0-9a-f]{3}$/.test(hex)) hex = '#' + hex.slice(1).split('').map((c) => c + c).join('');
+  return /^#[0-9a-f]{6}$/.test(hex) ? hex : '';
+};
 
 /* ═══════════════════ sidebar ═══════════════════ */
 
@@ -92,6 +190,7 @@ function renderSidebar() {
     const ico = document.createElement('span');
     ico.className = 'ico';
     ico.innerHTML = cat.icon || '';
+    if (cat.color) ico.style.color = cat.color;
 
     const lbl = document.createElement('span');
     lbl.className = 'lbl';
@@ -381,6 +480,75 @@ function setSrc(src) {
   el.fileWrap.hidden = state.src !== 'file';
 }
 
+/* ── seletor de ícone + cor ── */
+
+function updateIconPreview() {
+  const preset = iconIdOf(state.icon);
+  el.iconPreview.innerHTML = state.icon || DEFAULT_ICON_SVG;
+  el.iconPreview.style.color = state.color || 'var(--cyan)';
+  el.iconName.textContent = !state.icon ? 'padrão' : preset ? iconById(preset).name : 'personalizado';
+  el.iconGrid.querySelectorAll('button[data-id]').forEach((btn) => {
+    const on = btn.dataset.id === preset;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if (document.activeElement !== el.fIcon) {
+    el.fIcon.value = preset ? '' : state.icon || '';
+  }
+}
+
+function renderIconGrid(filter) {
+  const q = String(filter || '').trim().toLowerCase();
+  const hits = ICON_LIBRARY.filter((icon) => !q || (icon.name + ' ' + icon.tags).toLowerCase().includes(q));
+  el.iconGrid.textContent = '';
+
+  if (!hits.length) {
+    const empty = document.createElement('p');
+    empty.className = 'no-hit';
+    empty.textContent = 'Nenhum ícone corresponde a "' + q + '".';
+    el.iconGrid.appendChild(empty);
+    return;
+  }
+
+  for (const icon of hits) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.id = icon.id;
+    btn.title = icon.name;
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-label', icon.name);
+    btn.innerHTML = icon.svg;
+    el.iconGrid.appendChild(btn);
+  }
+  updateIconPreview();
+}
+
+function setIcon(svg) {
+  state.icon = typeof svg === 'string' ? svg.trim() : '';
+  updateIconPreview();
+}
+
+function setColor(value, { syncHexField = true } = {}) {
+  const hex = normalizeHex(value);
+  state.color = hex;
+  el.fColor.value = hex || '#00e5ff';
+  if (syncHexField) el.fColorHex.value = hex;
+  updateIconPreview();
+  return Boolean(hex) || !String(value || '').trim();
+}
+
+function toggleIconPanel(force) {
+  const open = force === undefined ? el.iconPanel.hidden : Boolean(force);
+  el.iconPanel.hidden = !open;
+  el.iconToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  el.iconToggle.textContent = open ? 'Fechar ícones' : 'Escolher ícone';
+  if (open) {
+    renderIconGrid(el.iconSearch.value);
+    el.iconSearch.focus();
+    el.iconSearch.select();
+  }
+}
+
 function showErr(message) {
   el.fErr.textContent = message;
   el.fErr.hidden = false;
@@ -398,7 +566,12 @@ function openForm(category) {
   el.modalTitle.textContent = category ? 'Editar categoria' : 'Nova categoria';
   el.fTitle.value = category ? category.title : '';
   el.fSub.value = category ? category.subtitle : '';
-  el.fIcon.value = category ? category.icon : '';
+  state.icon = category ? category.icon || '' : '';
+  state.color = category ? category.color || '' : '';
+  el.iconSearch.value = '';
+  toggleIconPanel(false);
+  setColor(state.color);
+  renderIconGrid('');
   el.fHtml.value = '';
   el.fUrl.value = category && category.type === 'link' ? category.value : '';
   el.fPath.value = state.pickedValue || '';
@@ -429,7 +602,8 @@ async function saveForm() {
     id: state.editingId || undefined,
     title,
     subtitle: el.fSub.value.trim(),
-    icon: el.fIcon.value.trim(),
+    icon: state.icon || '',
+    color: state.color || '',
     type: state.type
   };
 
@@ -562,6 +736,63 @@ function bindUi() {
     el.fPath.value = res.data.value;
     if (!el.fTitle.value.trim()) el.fTitle.value = res.data.name.replace(/\.html?$/i, '');
     clearErr();
+  });
+
+  el.iconToggle.addEventListener('click', () => toggleIconPanel());
+
+  el.iconSearch.addEventListener('input', () => renderIconGrid(el.iconSearch.value));
+
+  el.iconGrid.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-id]');
+    if (!btn) return;
+    const icon = iconById(btn.dataset.id);
+    if (icon) setIcon(icon.svg);
+  });
+
+  el.iconGrid.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const buttons = [...el.iconGrid.querySelectorAll('button[data-id]')];
+    const index = buttons.indexOf(document.activeElement);
+    if (index < 0) return;
+    event.preventDefault();
+    const next = buttons[(index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length];
+    next.focus();
+  });
+
+  el.fColor.addEventListener('input', () => setColor(el.fColor.value));
+
+  el.fColorHex.addEventListener('input', () => {
+    const raw = el.fColorHex.value.trim();
+    if (!raw) {
+      state.color = '';
+      el.fColor.value = '#00e5ff';
+      updateIconPreview();
+      return;
+    }
+    const hex = normalizeHex(raw);
+    if (!hex) return;
+    state.color = hex;
+    el.fColor.value = hex;
+    updateIconPreview();
+  });
+
+  el.colorReset.addEventListener('click', () => {
+    setColor('');
+    el.fColorHex.value = '';
+    clearErr();
+  });
+
+  el.fIcon.addEventListener('input', () => {
+    const svg = el.fIcon.value.trim();
+    if (!svg) {
+      state.icon = '';
+      updateIconPreview();
+      return;
+    }
+    if (/^<svg[\s>]/i.test(svg) && /<\/svg>\s*$/i.test(svg)) {
+      state.icon = svg;
+      updateIconPreview();
+    }
   });
 
   el.fTitle.addEventListener('input', clearErr);

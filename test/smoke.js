@@ -209,6 +209,62 @@ app.whenReady().then(async () => {
   })()`);
   check('categoria Link de teste removida', cleaned.ok === true, cleaned);
 
+  /* ── seletor de ícone + color picker ── */
+
+  const picker = await win.webContents.executeJavaScript(`(async () => {
+    document.getElementById('addBtn').click();
+    document.getElementById('fTitle').value = 'Com Ícone';
+    document.getElementById('fSub').value = 'teste do seletor';
+    document.querySelector('#typeSeg .seg-b[data-type="link"]').click();
+    document.querySelector('#typeSeg .seg-b[data-type="link"]').click();
+    document.getElementById('fUrl').value = 'https://example.org';
+    document.getElementById('iconToggle').click();
+    const panelOpen = !document.getElementById('iconPanel').hidden;
+    const grid = document.querySelectorAll('#iconGrid button[data-id]').length;
+
+    const search = document.getElementById('iconSearch');
+    search.value = 'trad';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    const hits = [...document.querySelectorAll('#iconGrid button[data-id]')].map(b => b.dataset.id);
+
+    document.querySelector('#iconGrid button[data-id="translate"]').click();
+    const hex = document.getElementById('fColorHex');
+    hex.value = '#ff5c00';
+    hex.dispatchEvent(new Event('input', { bubbles: true }));
+    const previewColor = getComputedStyle(document.getElementById('iconPreview')).color;
+    const iconName = document.getElementById('iconName').textContent;
+
+    document.getElementById('modalSave').click();
+    await new Promise((r) => setTimeout(r, 900));
+
+    const slots = [...document.querySelectorAll('.slot')];
+    const last = slots[slots.length - 1];
+    const svg = last.querySelector('.ico svg');
+    const res = await window.mist.listCategories();
+    const cat = res.data.categories.find((c) => c.title === 'Com Ícone');
+
+    return {
+      panelOpen, grid, hits, previewColor, iconName,
+      slots: slots.length,
+      stroke: getComputedStyle(svg).stroke,
+      storedColor: cat ? cat.color : null,
+      storedIcon: cat ? cat.icon.slice(0, 4) : null,
+      id: cat ? cat.id : null
+    };
+  })()`);
+
+  check('painel de ícones abre', picker.panelOpen === true, picker.panelOpen);
+  check('grelha tem >= 30 ícones de exemplo', picker.grid >= 30, picker.grid);
+  check('pesquisa de ícones filtra', picker.hits.length === 1 && picker.hits[0] === 'translate', picker.hits);
+  check('ícone escolhido fica em pré-visualização', picker.iconName === 'Tradutor', picker.iconName);
+  check('color picker atualiza a pré-visualização', picker.previewColor === 'rgb(255, 92, 0)', picker.previewColor);
+  check('cor é gravada com a categoria', picker.storedColor === '#ff5c00', picker.storedColor);
+  check('cor aparece no ícone da sidebar', picker.stroke === 'rgb(255, 92, 0)', picker.stroke);
+
+  if (picker.id) {
+    await win.webContents.executeJavaScript(`window.mist.deleteCategory(${JSON.stringify(picker.id)})`);
+  }
+
   const storeJson = JSON.parse(fs.readFileSync(path.join(tmpUserData, 'categories.json'), 'utf8'));
   check('categories.json legível', Array.isArray(storeJson.categories) && storeJson.categories.length === 5, storeJson.categories?.length);
 

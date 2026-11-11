@@ -87,7 +87,15 @@ Cada categoria HTML corre isolada no seu `<iframe srcdoc>` (com o shim de clipbo
 
 **Link externo** — colas um URL `http(s)://` e a página abre **dentro da aplicação** num `<webview>` dedicado àquela categoria (nunca no browser do sistema). Se a página falhar, aparece um cartão com "Tentar de novo" e "Editar categoria".
 
-Cada categoria tem ainda `title`, `subtitle` e `icon` (SVG opcional, sanitizado — sem `<script>`, sem atributos `on*`, sem `javascript:`).
+### Ícone e cor
+
+Cada categoria tem `title`, `subtitle`, `icon` e `color`.
+
+No formulário, o ícone já não é um campo de texto: abre um seletor com **38 ícones de exemplo** (pré-visualização em grelha), **pesquisa por nome/palavra** (`trad`, `mapa`, `loja`…), pré-visualização ao vivo e um **color picker** (roda nativa + campo hexadecimal + botão `tema` para voltar à cor da sidebar).
+
+- A cor fica gravada por categoria (`#rrggbb`) e é aplicada só ao ícone, na sidebar; o texto continua com as cores do tema e o estado ativo.
+- Sem cor escolhida, o ícone herda a cor do tema.
+- Quem quiser um SVG próprio continua a poder colá-lo em **SVG personalizado** (dentro do seletor); o main sanitiza-o — sem `<script>`, sem atributos `on*`, sem `javascript:`.
 
 ---
 
