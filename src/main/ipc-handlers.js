@@ -16,6 +16,8 @@ const CHANNELS = [
   'categories:save',
   'categories:delete',
   'categories:reorder',
+  'categories:move',
+  'categories:set-collapsed',
   'dialog:pick-html-file',
   'fs:read-html',
   'app:open-data-folder',
@@ -36,6 +38,19 @@ function wrap(channel, handler) {
   });
 }
 
+function fail(message) {
+  throw Object.assign(new Error(message), { expose: true });
+}
+
+function ensureObject(value, message) {
+  if (!value || typeof value !== 'object') fail(message);
+}
+
+function requireId(value) {
+  if (typeof value !== 'string' || !value.trim()) fail('ID inválido.');
+  return value.trim();
+}
+
 function registerIpcHandlers(getWindow) {
   // idempotente (recarregamentos em dev não devem duplicar handlers)
   for (const channel of CHANNELS) ipcMain.removeHandler(channel);
@@ -48,6 +63,8 @@ function registerIpcHandlers(getWindow) {
       id: typeof payload.id === 'string' ? payload.id : undefined,
       title: payload.title,
       subtitle: payload.subtitle,
+      kind: payload.kind,
+      parentId: typeof payload.parentId === 'string' && payload.parentId.trim() ? payload.parentId.trim() : null,
       type: payload.type,
       value: payload.value,
       icon: payload.icon,
@@ -63,6 +80,20 @@ function registerIpcHandlers(getWindow) {
     const result = await store.remove(id);
     notify(getWindow());
     return result;
+  });
+
+  wrap('categories:move', async (payload) => {
+    ensureObject(payload, 'Movimento inválido.');
+    return store.move({
+      id: requireId(payload.id),
+      parentId: payload.parentId ? requireId(payload.parentId) : null,
+      beforeId: payload.beforeId ? requireId(payload.beforeId) : null
+    });
+  });
+
+  wrap('categories:set-collapsed', async (payload) => {
+    ensureObject(payload, 'Grupo inválido.');
+    return store.setCollapsed(requireId(payload.id), payload.collapsed === true);
   });
 
   wrap('categories:reorder', async (ids) => {

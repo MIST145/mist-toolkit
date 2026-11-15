@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('mist', {
   saveCategory: (category) => invoke('categories:save', category),
   deleteCategory: (id) => invoke('categories:delete', id),
   reorderCategories: (ids) => invoke('categories:reorder', ids),
+  moveCategory: (payload) => invoke('categories:move', payload),
+  setGroupCollapsed: (id, collapsed) => invoke('categories:set-collapsed', { id, collapsed }),
   pickHtmlFile: () => invoke('dialog:pick-html-file'),
   importDroppedFiles: (files) => invoke('categories:import-files', files),
   readHtml: (id) => invoke('fs:read-html', id),

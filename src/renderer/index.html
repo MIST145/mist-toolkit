@@ -57,8 +57,16 @@
         <div class="seg" id="typeSeg" role="radiogroup" aria-label="Tipo de categoria">
           <button type="button" class="seg-b on" data-type="html" role="radio" aria-checked="true">HTML local</button>
           <button type="button" class="seg-b" data-type="link" role="radio" aria-checked="false">Link externo</button>
+          <button type="button" class="seg-b" data-type="group" role="radio" aria-checked="false">Grupo</button>
         </div>
       </div>
+
+      <label class="fld" id="parentField">
+        <span>Dentro de</span>
+        <select id="fParent"></select>
+      </label>
+
+      <p class="hint" id="groupHint" hidden>Um grupo só organiza. Depois de criar, arrasta categorias para cima dele na sidebar.</p>
 
       <div id="htmlFields">
         <div class="fld">

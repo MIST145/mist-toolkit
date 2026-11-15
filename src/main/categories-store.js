@@ -132,17 +132,49 @@ function resolveInsideHtmlDir({ htmlDir }, relative) {
 }
 
 function normalizeCategory(raw) {
-  const type = TYPES.has(raw?.type) ? raw.type : 'html';
-  const id = typeof raw?.id === 'string' && raw.id.trim() ? raw.id.trim() : crypto.randomUUID();
-  return {
-    id,
-    title: typeof raw?.title === 'string' ? raw.title.trim() : 'Sem título',
+  const kind = raw?.kind === 'group' ? 'group' : 'leaf';
+  const base = {
+    id: typeof raw?.id === 'string' && raw.id.trim() ? raw.id.trim() : crypto.randomUUID(),
+    kind,
+    title: typeof raw?.title === 'string' ? raw.title.trim() : (kind === 'group' ? 'Grupo' : 'Sem título'),
     subtitle: sanitizeSubtitle(raw?.subtitle),
     icon: sanitizeIcon(raw?.icon) || DEFAULT_ICON,
     color: sanitizeColor(raw?.color),
-    type,
+    parentId: typeof raw?.parentId === 'string' && raw.parentId.trim() ? raw.parentId.trim() : null
+  };
+  if (kind === 'group') {
+    return { ...base, collapsed: raw?.collapsed === true, type: null, value: '' };
+  }
+  return {
+    ...base,
+    type: TYPES.has(raw?.type) ? raw.type : 'html',
     value: typeof raw?.value === 'string' ? raw.value : ''
   };
+}
+
+/** Garante pais válidos e quebra ciclos num categories.json editado à mão. */
+function sanitizeTree(list) {
+  const byId = new Map(list.map((c) => [c.id, c]));
+  for (const node of list) {
+    if (!node.parentId) continue;
+    const parent = byId.get(node.parentId);
+    if (!parent || parent.kind !== 'group' || parent.id === node.id) {
+      node.parentId = null;
+      continue;
+    }
+    const visited = new Set();
+    let cursor = parent;
+    while (cursor) {
+      if (cursor.id === node.id) {
+        node.parentId = null;
+        break;
+      }
+      if (visited.has(cursor.id)) break;
+      visited.add(cursor.id);
+      cursor = cursor.parentId ? byId.get(cursor.parentId) : null;
+    }
+  }
+  return list;
 }
 
 async function readStoreRaw(file) {
@@ -150,13 +182,13 @@ async function readStoreRaw(file) {
   const parsed = JSON.parse(text);
   const list = Array.isArray(parsed) ? parsed : parsed?.categories;
   if (!Array.isArray(list)) fail('categories.json inválido.');
-  return list.map(normalizeCategory);
+  return sanitizeTree(list.map(normalizeCategory));
 }
 
 const BACKUP_SUFFIX = '.bak';
 
 async function writeStore(file, categories) {
-  const payload = JSON.stringify({ version: 1, categories }, null, 2);
+  const payload = JSON.stringify({ version: 2, categories }, null, 2);
   const tmp = `${file}.${process.pid}.tmp`;
   await fsp.writeFile(tmp, payload, 'utf8');
   // guarda o ficheiro que vai ser substituído: é a rede de segurança
@@ -245,13 +277,51 @@ function getById(id) {
   return (cache || []).find((c) => c.id === id) || null;
 }
 
+function isDescendant(candidateId, ancestorId) {
+  const seen = new Set();
+  let cursor = getById(candidateId);
+  while (cursor && cursor.parentId && !seen.has(cursor.parentId)) {
+    seen.add(cursor.parentId);
+    if (cursor.parentId === ancestorId) return true;
+    cursor = getById(cursor.parentId);
+  }
+  return false;
+}
+
+function resolveParent(parentId, selfId) {
+  if (!parentId) return null;
+  const parent = getById(parentId);
+  if (!parent) fail('O grupo escolhido já não existe.');
+  if (parent.kind !== 'group') fail('Só um grupo pode conter categorias.');
+  if (selfId) {
+    if (parent.id === selfId) fail('Um grupo não pode estar dentro de si próprio.');
+    if (isDescendant(parent.id, selfId)) fail('Não é possível mover um grupo para dentro de si próprio.');
+  }
+  return parent.id;
+}
+
+function subtreeIds(rootId) {
+  const ids = [rootId];
+  const queue = [rootId];
+  while (queue.length) {
+    const current = queue.shift();
+    for (const node of cache) {
+      if (node.parentId === current) {
+        ids.push(node.id);
+        queue.push(node.id);
+      }
+    }
+  }
+  return ids;
+}
+
 async function save(input = {}) {
   const { htmlDir, storeFile } = paths();
   await fsp.mkdir(htmlDir, { recursive: true });
 
   const existing = input.id ? getById(input.id) : null;
   if (input.id && !existing) fail('Categoria não encontrada.');
-  if (cache.length >= 40) fail('Limite de 40 categorias atingido.');
+  if (!existing && cache.length >= 200) fail('Limite de 200 entradas atingido.');
 
   const previousValue = existing && existing.type === 'html' ? existing.value : null;
 
@@ -260,6 +330,28 @@ async function save(input = {}) {
   const type = TYPES.has(input.type) ? input.type : 'html';
   const icon = sanitizeIcon(input.icon) || existing?.icon || DEFAULT_ICON;
   const color = sanitizeColor(input.color);
+
+  const kind = input.kind === 'group' ? 'group' : 'leaf';
+  const parentId = resolveParent(input.parentId, existing ? existing.id : null);
+
+  if (kind === 'group') {
+    if (existing && existing.kind !== 'group' && cache.some((c) => c.parentId === existing.id)) {
+      fail('Esta categoria já tem filhos; não pode passar a grupo.');
+    }
+    if (existing && existing.kind === 'group' && existing.type && !input.force) {
+      // grupo existente: mantém-se grupo
+    }
+    const saved = existing
+      ? { ...existing, kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: existing.collapsed === true }
+      : { id: crypto.randomUUID(), kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: false };
+    cache = existing ? cache.map((c) => (c.id === saved.id ? saved : c)) : [...cache, saved];
+    await writeStore(storeFile, cache);
+    return { category: { ...saved }, categories: list() };
+  }
+
+  if (existing && existing.kind === 'group' && cache.some((c) => c.parentId === existing.id)) {
+    fail('Move ou elimina as categorias dentro deste grupo antes de o converter em categoria.');
+  }
 
   let value = '';
 
@@ -288,10 +380,11 @@ async function save(input = {}) {
 
   let saved;
   if (existing) {
-    saved = { ...existing, title, subtitle, icon, color, type, value };
+    saved = { ...existing, kind: 'leaf', title, subtitle, icon, color, type, value, parentId };
+    delete saved.collapsed;
     cache = cache.map((c) => (c.id === existing.id ? saved : c));
   } else {
-    saved = { id: crypto.randomUUID(), title, subtitle, icon, color, type, value };
+    saved = { id: crypto.randomUUID(), kind: 'leaf', title, subtitle, icon, color, type, value, parentId };
     cache = [...cache, saved];
   }
 
@@ -319,22 +412,24 @@ async function remove(id) {
   const target = getById(id);
   if (!target) fail('Categoria não encontrada.');
 
-  cache = cache.filter((c) => c.id !== id);
+  const removedIds = new Set(subtreeIds(id));
+  const removedNodes = cache.filter((c) => removedIds.has(c.id));
+  cache = cache.filter((c) => !removedIds.has(c.id));
 
-  if (target.type === 'html' && target.value) {
-    const stillUsed = cache.some((c) => c.type === 'html' && c.value === target.value);
-    if (!stillUsed) {
-      try {
-        const { absolute } = resolveInsideHtmlDir({ htmlDir }, target.value);
-        if (fs.existsSync(absolute)) await fsp.unlink(absolute);
-      } catch (err) {
-        console.warn('[categories-store] não removi o ficheiro associado:', err.message);
-      }
+  for (const node of removedNodes) {
+    if (node.kind !== 'leaf' || node.type !== 'html' || !node.value) continue;
+    const stillUsed = cache.some((c) => c.kind === 'leaf' && c.type === 'html' && c.value === node.value);
+    if (stillUsed) continue;
+    try {
+      const { absolute } = resolveInsideHtmlDir({ htmlDir }, node.value);
+      if (fs.existsSync(absolute)) await fsp.unlink(absolute);
+    } catch (err) {
+      console.warn('[categories-store] não removi o ficheiro associado:', err.message);
     }
   }
 
   await writeStore(storeFile, cache);
-  return { categories: list() };
+  return { categories: list(), removed: removedNodes.length };
 }
 
 async function reorder(ids) {
@@ -350,6 +445,40 @@ async function reorder(ids) {
   }
   if (byId.size !== 0) fail('Ordem inválida.');
   cache = next;
+  await writeStore(storeFile, cache);
+  return { categories: list() };
+}
+
+async function move(input = {}) {
+  const { storeFile } = paths();
+  const node = getById(input.id);
+  if (!node) fail('Categoria não encontrada.');
+
+  const parentId = resolveParent(input.parentId, node.id);
+  const beforeId = input.beforeId && input.beforeId !== node.id ? input.beforeId : null;
+  const beforeIndex = beforeId ? cache.findIndex((c) => c.id === beforeId) : -1;
+
+  node.parentId = parentId;
+  const without = cache.filter((c) => c.id !== node.id);
+
+  if (beforeIndex >= 0) {
+    const targetId = cache[beforeIndex].id;
+    const insertAt = without.findIndex((c) => c.id === targetId);
+    without.splice(insertAt < 0 ? without.length : insertAt, 0, node);
+  } else {
+    without.push(node);
+  }
+
+  cache = without;
+  await writeStore(storeFile, cache);
+  return { categories: list() };
+}
+
+async function setCollapsed(id, collapsed) {
+  const { storeFile } = paths();
+  const node = getById(id);
+  if (!node || node.kind !== 'group') fail('Grupo não encontrado.');
+  node.collapsed = Boolean(collapsed);
   await writeStore(storeFile, cache);
   return { categories: list() };
 }
@@ -423,6 +552,8 @@ module.exports = {
   save,
   remove,
   reorder,
+  move,
+  setCollapsed,
   readHtml,
   importHtmlFile,
   writeImportedHtml,

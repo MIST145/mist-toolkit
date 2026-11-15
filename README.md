@@ -75,8 +75,19 @@ Três caminhos, todos para o **mesmo** formulário:
 | Teclado | `Ctrl+K` abre a paleta para saltar para qualquer categoria (`↑` `↓` + `Enter`) |
 
 - **Reordenar**: arrasta um item na sidebar. A nova ordem é gravada imediatamente em `categories.json`.
-- **Atalhos**: `Alt+1` … `Alt+9` seguem a ordem atual da sidebar e funcionam mesmo com o foco dentro da ferramenta ou do webview.
+- **Atalhos**: `Alt+1` … `Alt+9` seguem a ordem das categorias (as que abrem vista) e funcionam mesmo com o foco dentro da ferramenta ou do webview.
 - As 5 categorias originais são editáveis e elimináveis como qualquer outra.
+
+### Grupos e subcategorias
+
+Uma categoria pode ser um **grupo**: uma pasta expansível na sidebar que só organiza.
+
+- Cria-se no mesmo formulário, escolhendo **Grupo** no campo *Tipo*. Não tem conteúdo, só nome, ícone, cor e posição.
+- Para meter categorias dentro: **arrasta o item para cima do grupo** (aparece um contorno tracejado) ou escolhe o grupo no campo *Dentro de* ao editar a categoria.
+- O chevron abre e fecha o grupo; o estado fica gravado em `categories.json` (`collapsed`).
+- Grupos podem conter grupos, mas nunca a si próprios, nem um qualquer dos seus descendentes.
+- Eliminar um grupo elimina também tudo o que está dentro, com os `.html` associados. O diálogo diz quantas categorias vão com ele.
+- `Alt+N` conta só as categorias que abrem vista (a numeração não muda quando fechas um grupo) e `Ctrl+K` mostra o caminho (`ADM / Framework`).
 
 ### Tipos de categoria
 
@@ -148,8 +159,10 @@ mist-toolkit/
 | `categories:list` | listar categorias |
 | `categories:save` | criar/editar (grava JSON e escreve o `.html` colado, se aplicável) |
 | `categories:delete` | eliminar (+ o `.html` associado, se já ninguém o usar) |
-| `categories:reorder` | gravar a nova ordem do drag-and-drop |
-| `dialog:pick-html-file` | explorador nativo restrito a `html/` |
+| `categories:move` | mover para dentro/fora de um grupo e posicionar entre irmãos |
+| `categories:set-collapsed` | guardar o aberto/fechado de um grupo |
+| `categories:reorder` | gravar uma ordem completa (legado) |
+| `dialog:pick-html-file` | explorador nativo; copia o `.html` escolhido para `html/` |
 | `fs:read-html` | ler o `.html` de uma categoria (pré-check antes de montar a vista) |
 | `categories:import-files` | criar categorias a partir de `.html` largados na sidebar |
 | `app:open-data-folder` | abrir a pasta de dados |

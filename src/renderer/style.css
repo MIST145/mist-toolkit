@@ -334,3 +334,30 @@ main{position:fixed;inset:0 0 0 var(--sb);background:var(--bg)}
 
 /* a sidebar colapsada esconde as ações também em teclado */
 .sb:not(:hover):not(:focus-within) .add .lbl{opacity:0}
+
+/* ── grupos e subcategorias ── */
+.slot{ --depth:0; }
+.slot .item{ padding-left:calc(10px + (var(--depth) * 13px)); }
+
+.chev{
+  flex:none;width:13px;height:13px;display:grid;place-items:center;
+  color:var(--dim);transform:rotate(90deg);transition:transform .15s ease;
+}
+.group-item[aria-expanded="false"] .chev{transform:rotate(0deg)}
+.item .chev svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.4}
+.group-item{color:#9fc0cf}
+.group-item .lbl{font-family:var(--head);font-size:10px;letter-spacing:2px;text-transform:uppercase}
+.group-item .lbl small{display:none}
+.group-item:hover .chev{color:var(--cyan)}
+.slot.drop-inside .item{
+  background:rgba(0,229,255,.12);
+  box-shadow:inset 0 0 0 1px var(--cyan);
+}
+.slot[depth] .item{}
+
+.fld select{
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  font-family:var(--mono);font-size:13px;padding:9px 11px;outline:none;border-radius:2px;
+}
+.fld select:focus{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(0,229,255,.25)}
+.fld select:disabled{opacity:.55}

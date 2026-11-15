@@ -25,6 +25,7 @@ const state = {
 const el = {};
 ['nav', 'main', 'foot', 'empty', 'emptyAdd', 'addBtn', 'overlay', 'modalTitle', 'modalClose',
  'modalCancel', 'modalSave', 'fTitle', 'fSub', 'fIcon', 'typeSeg', 'srcSeg', 'htmlFields',
+ 'fParent', 'parentField', 'groupHint',
  'iconPreview', 'iconToggle', 'iconName', 'fColor', 'fColorHex', 'colorReset', 'iconPanel',
  'iconSearch', 'iconGrid',
  'pasteWrap', 'fileWrap', 'fHtml', 'fPath', 'fPick', 'linkFields', 'fUrl', 'fErr',
@@ -35,6 +36,7 @@ const el = {};
 const api = window.mist;
 const PENCIL = '<svg viewBox="0 0 24 24"><path d="m4 20 4-1 10-10a2 2 0 0 0-3-3L5 16l-1 4z"/><path d="m14 6 3 3"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
+const CHEVRON = '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
 
 /* ── biblioteca de ícones (todos com o mesmo traço do original) ── */
 const DEFAULT_ICON_SVG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>';
@@ -132,21 +134,66 @@ const normalizeHex = (raw) => {
 
 /* ═══════════════════ sidebar ═══════════════════ */
 
+function childrenOf(parentId) {
+  const key = parentId || null;
+  return state.categories.filter((node) => (node.parentId || null) === key);
+}
+
+function flattenLeaves() {
+  const out = [];
+  const walk = (parentId) => {
+    for (const node of childrenOf(parentId)) {
+      if (node.kind === 'group') walk(node.id);
+      else out.push(node);
+    }
+  };
+  walk(null);
+  return out;
+}
+
+function leavesUnder(group) {
+  const out = [];
+  const walk = (parentId) => {
+    for (const node of childrenOf(parentId)) {
+      if (node.kind === 'group') walk(node.id);
+      else out.push(node);
+    }
+  };
+  walk(group.id);
+  return out;
+}
+
+function isDescendantOf(nodeId, ancestorId) {
+  const seen = new Set();
+  let cursor = state.categories.find((c) => c.id === nodeId);
+  while (cursor && cursor.parentId && !seen.has(cursor.parentId)) {
+    seen.add(cursor.parentId);
+    if (cursor.parentId === ancestorId) return true;
+    cursor = state.categories.find((c) => c.id === cursor.parentId);
+  }
+  return false;
+}
+
 function renderSidebar() {
   el.nav.textContent = '';
+  const leaves = flattenLeaves();
+  const altOf = new Map(leaves.map((leaf, index) => [leaf.id, index + 1]));
 
-  state.categories.forEach((cat, index) => {
+  const buildNode = (cat, depth, container) => {
     const slot = document.createElement('div');
     slot.className = 'slot';
-    slot.draggable = true;
     slot.dataset.id = cat.id;
+    slot.dataset.kind = cat.kind;
+    slot.style.setProperty('--depth', String(depth));
+    slot.draggable = true;
 
     const item = document.createElement('div');
     item.className = 'item';
     item.dataset.id = cat.id;
     item.tabIndex = 0;
     item.setAttribute('role', 'button');
-    item.title = cat.title + (index < 9 ? ' (Alt+' + (index + 1) + ')' : '');
+    const alt = altOf.get(cat.id);
+    item.title = cat.title + (alt && alt <= 9 ? ' (Alt+' + alt + ')' : '');
 
     const ico = document.createElement('span');
     ico.className = 'ico';
@@ -162,14 +209,32 @@ function renderSidebar() {
       lbl.appendChild(small);
     }
 
-    item.append(ico, lbl);
-    item.addEventListener('click', () => show(cat.id));
-    item.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        show(cat.id);
-      }
-    });
+    if (cat.kind === 'group') {
+      const chev = document.createElement('span');
+      chev.className = 'chev';
+      chev.innerHTML = CHEVRON;
+      item.append(chev, ico, lbl);
+      item.classList.add('group-item');
+      item.setAttribute('aria-expanded', String(!cat.collapsed));
+      item.title = cat.title + (cat.collapsed ? ' (fechado)' : ' (aberto)');
+      const toggle = () => toggleGroup(cat);
+      item.addEventListener('click', toggle);
+      item.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggle();
+        }
+      });
+    } else {
+      item.append(ico, lbl);
+      item.addEventListener('click', () => show(cat.id));
+      item.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          show(cat.id);
+        }
+      });
+    }
 
     const acts = document.createElement('span');
     acts.className = 'acts';
@@ -177,8 +242,7 @@ function renderSidebar() {
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'mini';
-    edit.dataset.act = 'edit';
-    edit.title = 'Editar categoria';
+    edit.title = 'Editar ' + (cat.kind === 'group' ? 'grupo' : 'categoria');
     edit.setAttribute('aria-label', 'Editar ' + cat.title);
     edit.innerHTML = PENCIL;
     edit.addEventListener('click', (event) => {
@@ -189,8 +253,7 @@ function renderSidebar() {
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'mini danger';
-    del.dataset.act = 'delete';
-    del.title = 'Eliminar categoria';
+    del.title = 'Eliminar ' + (cat.kind === 'group' ? 'grupo' : 'categoria');
     del.setAttribute('aria-label', 'Eliminar ' + cat.title);
     del.innerHTML = TRASH;
     del.addEventListener('click', (event) => {
@@ -200,6 +263,7 @@ function renderSidebar() {
 
     acts.append(edit, del);
     slot.append(item, acts);
+    container.appendChild(slot);
 
     slot.addEventListener('dragstart', (event) => {
       state.dragId = cat.id;
@@ -216,47 +280,88 @@ function renderSidebar() {
       if (!state.dragId) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
-      const rect = slot.getBoundingClientRect();
-      const before = event.clientY - rect.top < rect.height / 2;
+      const mode = dropMode(slot, cat, event);
+      if (mode === 'inside' && isInvalidDrop(cat, 'inside')) return;
       clearDropMarks();
-      slot.classList.add(before ? 'drop-before' : 'drop-after');
+      slot.classList.add(mode === 'inside' ? 'drop-inside' : mode === 'before' ? 'drop-before' : 'drop-after');
     });
-    slot.addEventListener('dragleave', () => {
-      slot.classList.remove('drop-before', 'drop-after');
-    });
+    slot.addEventListener('dragleave', () => slot.classList.remove('drop-before', 'drop-after', 'drop-inside'));
     slot.addEventListener('drop', (event) => {
       if (!state.dragId) return;
       event.preventDefault();
-      const rect = slot.getBoundingClientRect();
-      const before = event.clientY - rect.top < rect.height / 2;
+      const mode = dropMode(slot, cat, event);
       clearDropMarks();
-      applyDrop(cat.id, before);
+      applyDrop(cat, mode);
     });
 
-    el.nav.appendChild(slot);
-  });
+    if (cat.kind === 'group' && !cat.collapsed) {
+      for (const child of childrenOf(cat.id)) buildNode(child, depth + 1, container);
+    }
+  };
 
+  for (const root of childrenOf(null)) buildNode(root, 0, el.nav);
   updateActive();
 }
 
 function clearDropMarks() {
-  el.nav.querySelectorAll('.drop-before, .drop-after')
-    .forEach((node) => node.classList.remove('drop-before', 'drop-after'));
+  el.nav.querySelectorAll('.drop-before, .drop-after, .drop-inside')
+    .forEach((node) => node.classList.remove('drop-before', 'drop-after', 'drop-inside'));
 }
 
-async function applyDrop(targetId, before) {
-  const dragId = state.dragId;
-  if (!dragId || dragId === targetId) return;
+function dropMode(slot, cat, event) {
+  const rect = slot.getBoundingClientRect();
+  const offset = (event.clientY - rect.top) / Math.max(rect.height, 1);
+  if (cat.kind === 'group') {
+    if (offset > 0.3 && offset < 0.7) return 'inside';
+    return offset <= 0.3 ? 'before' : 'after';
+  }
+  return offset < 0.5 ? 'before' : 'after';
+}
 
-  const ids = state.categories.map((c) => c.id).filter((id) => id !== dragId);
-  let index = ids.indexOf(targetId);
-  if (index < 0) return;
-  if (!before) index += 1;
-  ids.splice(index, 0, dragId);
+function isInvalidDrop(target, mode) {
+  const dragged = state.categories.find((c) => c.id === state.dragId);
+  if (!dragged) return true;
+  if (dragged.id === target.id) return true;
+  if (dragged.kind !== 'group') return false;
+  const parentId = mode === 'inside' ? target.id : target.parentId || null;
+  if (!parentId) return false;
+  return parentId === dragged.id || isDescendantOf(parentId, dragged.id);
+}
 
-  const res = await api.reorderCategories(ids);
+async function applyDrop(target, mode) {
+  const dragged = state.categories.find((c) => c.id === state.dragId);
+  if (!dragged || isInvalidDrop(target, mode)) return;
+
+  let payload;
+  if (mode === 'inside') {
+    payload = { id: dragged.id, parentId: target.id, beforeId: null };
+  } else {
+    const parentId = target.parentId || null;
+    const siblings = childrenOf(parentId);
+    const index = siblings.findIndex((node) => node.id === target.id);
+    const next = mode === 'after' ? siblings[index + 1] || null : target;
+    payload = { id: dragged.id, parentId, beforeId: next ? next.id : null };
+  }
+
+  const res = await api.moveCategory(payload);
   if (!res.ok) {
-    toast(res.error || 'Não foi possível gravar a nova ordem.', 'err');
+    toast(res.error || 'Não foi possível mover.', 'err');
+    return;
+  }
+  state.categories = res.data.categories;
+  renderSidebar();
+}
+
+async function toggleGroup(group) {
+  const next = !group.collapsed;
+  group.collapsed = next;
+  state.currentId = group.id;
+  renderSidebar();
+  const res = await api.setGroupCollapsed(group.id, next);
+  if (!res.ok) {
+    group.collapsed = !next;
+    renderSidebar();
+    toast(res.error || 'Não foi possível guardar o estado do grupo.', 'err');
     return;
   }
   state.categories = res.data.categories;
@@ -269,11 +374,11 @@ function updateActive() {
   el.nav.querySelectorAll('.item').forEach((item) => {
     item.classList.toggle('on', item.dataset.id === state.currentId);
   });
-  const total = state.categories.length;
+  const total = flattenLeaves().length;
   el.foot.textContent = total
     ? 'ALT+1 … ALT+' + Math.min(total, 9) + ' · CTRL+K'
     : 'CTRL+K';
-  el.empty.hidden = total > 0 || state.currentId !== null;
+  el.empty.hidden = state.categories.length > 0 || state.currentId !== null;
 }
 
 function viewError(section, category, message) {
@@ -369,7 +474,13 @@ function pruneViews() {
 }
 
 async function show(id) {
-  const category = state.categories.find((c) => c.id === id) || state.categories[0];
+  const found = state.categories.find((c) => c.id === id);
+  if (found && found.kind === 'group') {
+    state.currentId = found.id;
+    updateActive();
+    return;
+  }
+  const category = found || flattenLeaves()[0];
   if (!category) {
     state.currentId = null;
     updateActive();
@@ -425,14 +536,17 @@ async function reloadCategories({ remember = true } = {}) {
 /* ═══════════════════ formulário ═══════════════════ */
 
 function setType(type) {
-  state.type = type === 'link' ? 'link' : 'html';
+  state.kind = type === 'group' ? 'group' : 'leaf';
+  state.type = state.kind === 'group' ? null : (type === 'link' ? 'link' : 'html');
+  const active = state.kind === 'group' ? 'group' : state.type;
   el.typeSeg.querySelectorAll('.seg-b').forEach((btn) => {
-    const on = btn.dataset.type === state.type;
+    const on = btn.dataset.type === active;
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-checked', on ? 'true' : 'false');
   });
-  el.htmlFields.hidden = state.type !== 'html';
-  el.linkFields.hidden = state.type !== 'link';
+  el.htmlFields.hidden = state.kind !== 'leaf' || state.type !== 'html';
+  el.linkFields.hidden = state.kind !== 'leaf' || state.type !== 'link';
+  el.groupHint.hidden = state.kind !== 'group';
 }
 
 function setSrc(src) {
@@ -529,7 +643,10 @@ function openForm(category) {
   state.editingId = category ? category.id : null;
   state.pickedValue = category && category.type === 'html' ? category.value : '';
 
-  el.modalTitle.textContent = category ? 'Editar categoria' : 'Nova categoria';
+  state.kind = category ? category.kind : 'leaf';
+  el.modalTitle.textContent = category
+    ? (category.kind === 'group' ? 'Editar grupo' : 'Editar categoria')
+    : 'Nova categoria';
   el.fTitle.value = category ? category.title : '';
   el.fSub.value = category ? category.subtitle : '';
   state.icon = category ? category.icon || '' : '';
@@ -543,7 +660,8 @@ function openForm(category) {
   el.fPath.value = state.pickedValue || '';
   el.modalSave.textContent = category ? 'Guardar alterações' : 'Criar categoria';
 
-  setType(category ? category.type : 'html');
+  renderParentOptions(category);
+  setType(category ? (category.kind === 'group' ? 'group' : category.type) : 'html');
   setSrc(category && category.type === 'html' ? 'file' : 'paste');
   clearErr();
 
@@ -558,6 +676,42 @@ function closeForm() {
   clearErr();
 }
 
+function renderParentOptions(category) {
+  const select = el.fParent;
+  const selfId = category ? category.id : null;
+  const blocked = (group) => selfId && (group.id === selfId || isDescendantOf(group.id, selfId));
+  const groups = state.categories.filter((node) => node.kind === 'group' && !blocked(node));
+
+  select.textContent = '';
+  const root = document.createElement('option');
+  root.value = '';
+  root.textContent = '— raiz da sidebar —';
+  select.appendChild(root);
+
+  const label = (group) => {
+    const chain = [];
+    let cursor = group.parentId ? state.categories.find((c) => c.id === group.parentId) : null;
+    while (cursor) {
+      chain.unshift(cursor.title);
+      cursor = cursor.parentId ? state.categories.find((c) => c.id === cursor.parentId) : null;
+    }
+    return chain.length ? chain.join(' / ') + ' / ' + group.title : group.title;
+  };
+
+  for (const group of groups) {
+    const option = document.createElement('option');
+    option.value = group.id;
+    option.textContent = label(group);
+    select.appendChild(option);
+  }
+
+  select.value = category && category.parentId && groups.some((g) => g.id === category.parentId)
+    ? category.parentId
+    : '';
+  select.disabled = groups.length === 0;
+  el.parentField.hidden = false;
+}
+
 async function saveForm() {
   clearErr();
 
@@ -570,10 +724,14 @@ async function saveForm() {
     subtitle: el.fSub.value.trim(),
     icon: state.icon || '',
     color: state.color || '',
-    type: state.type
+    kind: state.kind,
+    parentId: el.fParent.value || null,
+    type: state.kind === 'group' ? null : state.type
   };
 
-  if (state.type === 'link') {
+  if (state.kind === 'group') {
+    // grupos não têm conteúdo: só nome, ícone, cor e posição
+  } else if (state.type === 'link') {
     const url = el.fUrl.value.trim();
     if (!/^https?:\/\/\S+$/i.test(url)) return showErr('Usa um URL completo, começando por http:// ou https://.');
     payload.value = url;
@@ -603,17 +761,30 @@ async function saveForm() {
   closeForm();
   invalidateView(saved.id);
   renderSidebar();
-  await show(saved.id);
-  toast(wasNew ? 'Categoria "' + saved.title + '" criada.' : 'Categoria "' + saved.title + '" atualizada.', 'ok');
+  if (saved.kind === 'group') {
+    state.currentId = saved.id;
+    updateActive();
+  } else {
+    await show(saved.id);
+  }
+  const what = saved.kind === 'group' ? 'Grupo' : 'Categoria';
+  toast(wasNew ? what + ' "' + saved.title + '" criado.' : what + ' "' + saved.title + '" atualizado.', 'ok');
 }
 
 /* ═══════════════════ eliminar ═══════════════════ */
 
 function askDelete(category) {
   state.pendingDelete = category;
-  el.confirmText.textContent = category.type === 'html'
-    ? 'Eliminar "' + category.title + '" e o ficheiro HTML associado? Esta ação não pode ser anulada.'
-    : 'Eliminar "' + category.title + '"? Esta ação não pode ser anulada.';
+  if (category.kind === 'group') {
+    const inside = leavesUnder(category).length;
+    el.confirmText.textContent = inside
+      ? 'Eliminar o grupo "' + category.title + '" e as ' + inside + ' categoria(s) dentro dele? Os ficheiros HTML associados também são apagados.'
+      : 'Eliminar o grupo "' + category.title + '"?';
+  } else {
+    el.confirmText.textContent = category.type === 'html'
+      ? 'Eliminar "' + category.title + '" e o ficheiro HTML associado? Esta ação não pode ser anulada.'
+      : 'Eliminar "' + category.title + '"? Esta ação não pode ser anulada.';
+  }
   el.confirmOverlay.hidden = false;
   el.confirmOk.focus();
 }
@@ -690,13 +861,32 @@ let paletteItems = [];
 let paletteIndex = 0;
 
 function paletteEntries() {
-  const entries = state.categories.map((cat, index) => ({
+  const leaves = flattenLeaves();
+  const parentTitle = (node) => {
+    const chain = [];
+    let cursor = node.parentId ? state.categories.find((c) => c.id === node.parentId) : null;
+    while (cursor && chain.length < 3) {
+      chain.unshift(cursor.title);
+      cursor = cursor.parentId ? state.categories.find((c) => c.id === cursor.parentId) : null;
+    }
+    return chain.join(' / ');
+  };
+  const entries = leaves.map((cat, index) => ({
     kind: 'category',
     id: cat.id,
     label: cat.title,
-    hint: (index < 9 ? 'Alt+' + (index + 1) + ' · ' : '') + (cat.subtitle || cat.type),
+    hint: (index < 9 ? 'Alt+' + (index + 1) + ' · ' : '') + (parentTitle(cat) || cat.subtitle || cat.type),
     run: () => show(cat.id)
   }));
+
+  for (const group of state.categories.filter((c) => c.kind === 'group')) {
+    entries.push({
+      kind: 'action',
+      label: group.title,
+      hint: 'Grupo · ' + leavesUnder(group).length + ' categoria(s)',
+      run: () => toggleGroup(group)
+    });
+  }
 
   entries.push({
     kind: 'action',
@@ -1001,7 +1191,7 @@ function bindUi() {
       if (!el.overlay.hidden) return closeForm();
     }
     if (event.altKey && /^[1-9]$/.test(event.key)) {
-      const category = state.categories[Number(event.key) - 1];
+      const category = flattenLeaves()[Number(event.key) - 1];
       if (category) {
         event.preventDefault();
         show(category.id);

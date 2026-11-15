@@ -433,6 +433,101 @@ app.whenReady().then(async () => {
     fs.readdirSync(tmpUserData).some((f) => f.includes('.corrupt-')),
     fs.readdirSync(tmpUserData).filter((f) => f.includes('corrupt')));
 
+  /* ── grupos expansíveis com subcategorias ── */
+
+  const groupRun = await win.webContents.executeJavaScript(`(async () => {
+    // criar grupo pelo formulário (terceira opção do tipo)
+    document.getElementById('addBtn').click();
+    document.getElementById('fTitle').value = 'ADM';
+    document.querySelector('#typeSeg .seg-b[data-type="group"]').click();
+    document.getElementById('modalSave').click();
+    await new Promise((r) => setTimeout(r, 900));
+    const afterGroup = await window.mist.listCategories();
+    const group = afterGroup.data.categories.find((c) => c.title === 'ADM');
+    return { created: !!group, kind: group && group.kind, id: group && group.id, count: afterGroup.data.categories.length };
+  })()`);
+  check('grupo criado pelo formulário', groupRun.created && groupRun.kind === 'group', groupRun);
+
+  // mover uma folha existente para dentro do grupo
+  const moveRun = await win.webContents.executeJavaScript(`(async () => {
+    const res = await window.mist.listCategories();
+    const leaf = res.data.categories.find((c) => c.title === 'List Converter');
+    const moved = await window.mist.moveCategory({ id: leaf.id, parentId: ${JSON.stringify('__G__')}, beforeId: null });
+    if (!moved.ok) return { ok: false, error: moved.error };
+    const after = moved.data.categories.find((c) => c.id === leaf.id);
+    return { ok: true, parentId: after.parentId, leafId: leaf.id };
+  })()`.replace('__G__', groupRun.id));
+  check('categoria entra no grupo', moveRun.ok && moveRun.parentId === groupRun.id, moveRun);
+
+  // o movimento foi feito por IPC direto: recarregar para o renderer reler a árvore
+  win.reload();
+  await new Promise((r) => setTimeout(r, 2000));
+
+  // a sidebar desenha a hierarquia e a indentação
+  const tree = await win.webContents.executeJavaScript(`(() => {
+    const groupSlot = document.querySelector('.slot[data-kind="group"]');
+    const childSlot = groupSlot && groupSlot.nextElementSibling;
+    const groupItem = groupSlot && groupSlot.querySelector('.item');
+    return {
+      hasGroup: !!groupSlot,
+      hasChevron: !!(groupItem && groupItem.querySelector('.chev')),
+      expanded: groupItem ? groupItem.getAttribute('aria-expanded') : null,
+      childOfGroup: childSlot ? (childSlot.dataset.kind === 'slot' ? null : childSlot.dataset.kind) : null,
+      childDepth: childSlot ? getComputedStyle(childSlot).getPropertyValue('--depth').trim() : null
+    };
+  })()`);
+  check('sidebar mostra grupo com chevron', tree.hasGroup && tree.hasChevron && tree.expanded === 'true', tree);
+  check('subcategoria fica indentada dentro do grupo', tree.childDepth === '1', tree);
+
+  // fechar e abrir o grupo persiste
+  const collapse = await win.webContents.executeJavaScript(`(async () => {
+    const groupSlot = document.querySelector('.slot[data-kind="group"]');
+    groupSlot.querySelector('.item').click();
+    await new Promise((r) => setTimeout(r, 700));
+    const afterClose = await window.mist.listCategories();
+    const group = afterClose.data.categories.find((c) => c.kind === 'group');
+    const visibleChildren = document.querySelectorAll('.slot[data-kind="leaf"]').length;
+    const reopened = document.querySelector('.slot[data-kind="group"] .item');
+    if (reopened) reopened.click();
+    await new Promise((r) => setTimeout(r, 700));
+    return { collapsed: group && group.collapsed, leavesWhenClosed: visibleChildren,
+             leavesAfter: document.querySelectorAll('.slot[data-kind="leaf"]').length };
+  })()`);
+  check('fechar o grupo esconde as subcategorias', collapse.collapsed === true && collapse.leavesAfter > collapse.leavesWhenClosed, collapse);
+
+  // recusar mover um grupo para dentro de si próprio
+  const cycle = await win.webContents.executeJavaScript(`(async () => {
+    const res = await window.mist.listCategories();
+    const group = res.data.categories.find((c) => c.kind === 'group');
+    const bad = await window.mist.moveCategory({ id: group.id, parentId: group.id, beforeId: null });
+    return { ok: bad.ok, error: bad.error || null };
+  })()`);
+  check('grupo não pode ir para dentro de si próprio', cycle.ok === false && /próprio/i.test(cycle.error || ''), cycle);
+
+  // eliminar o grupo apaga as categorias dentro dele
+  const cascade = await win.webContents.executeJavaScript(`(async () => {
+    const before = await window.mist.listCategories();
+    const group = before.data.categories.find((c) => c.kind === 'group');
+    const child = before.data.categories.find((c) => c.parentId === group.id);
+    const del = await window.mist.deleteCategory(group.id);
+    if (!del.ok) return { ok: false, error: del.error };
+    const after = del.data.categories;
+    return { ok: true, removed: del.data.removed, groupGone: !after.some((c) => c.id === group.id), childGone: !after.some((c) => c.id === child.id) };
+  })()`);
+  check('eliminar grupo apaga os filhos', cascade.ok && cascade.groupGone && cascade.childGone && cascade.removed >= 2, cascade);
+
+  // migração de um categories.json antigo (v1, sem kind/parentId)
+  const migration = await (async () => {
+    const legacy = { version: 1, categories: [
+      { id: 'old-a', title: 'Antiga A', subtitle: '', icon: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>', type: 'link', value: 'https://example.com' }
+    ] };
+    fs.writeFileSync(storeFile, JSON.stringify(legacy, null, 2), 'utf8');
+    const loaded = await store.init();
+    const node = loaded.find((c) => c.id === 'old-a');
+    return { kind: node && node.kind, parentId: node && node.parentId, version: JSON.parse(fs.readFileSync(storeFile, 'utf8')).version };
+  })();
+  check('categories.json antigo migra para a árvore', migration.kind === 'leaf' && migration.parentId === null, migration);
+
   const storeJson = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
   check('categories.json legível', Array.isArray(storeJson.categories) && storeJson.categories.length === store.list().length, storeJson.categories?.length);
 
