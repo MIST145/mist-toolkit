@@ -37,6 +37,8 @@ const api = window.mist;
 const PENCIL = '<svg viewBox="0 0 24 24"><path d="m4 20 4-1 10-10a2 2 0 0 0-3-3L5 16l-1 4z"/><path d="m14 6 3 3"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
 const CHEVRON = '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+const ARROW_UP = '<svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>';
+const ARROW_DOWN = '<svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg>';
 
 /* ── biblioteca de ícones (todos com o mesmo traço do original) ── */
 const DEFAULT_ICON_SVG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>';
@@ -261,6 +263,32 @@ function renderSidebar() {
       askDelete(cat);
     });
 
+    if (window.MIST_MOBILE) {
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'mini';
+      up.title = 'Mover para cima';
+      up.setAttribute('aria-label', 'Mover ' + cat.title + ' para cima');
+      up.innerHTML = ARROW_UP;
+      up.addEventListener('click', (event) => {
+        event.stopPropagation();
+        moveRelative(cat, -1);
+      });
+
+      const down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'mini';
+      down.title = 'Mover para baixo';
+      down.setAttribute('aria-label', 'Mover ' + cat.title + ' para baixo');
+      down.innerHTML = ARROW_DOWN;
+      down.addEventListener('click', (event) => {
+        event.stopPropagation();
+        moveRelative(cat, 1);
+      });
+
+      acts.append(up, down);
+    }
+
     acts.append(edit, del);
     slot.append(item, acts);
     container.appendChild(slot);
@@ -352,6 +380,58 @@ async function applyDrop(target, mode) {
   renderSidebar();
 }
 
+async function moveRelative(cat, delta) {
+  const siblings = childrenOf(cat.parentId || null);
+  const index = siblings.findIndex((node) => node.id === cat.id);
+  const target = index + delta;
+  if (index < 0 || target < 0 || target >= siblings.length) return;
+
+  const beforeId = delta < 0
+    ? siblings[target].id
+    : (siblings[target + 1] ? siblings[target + 1].id : null);
+
+  const res = await api.moveCategory({ id: cat.id, parentId: cat.parentId || null, beforeId });
+  if (!res.ok) {
+    toast(res.error || 'Não foi possível mover.', 'err');
+    return;
+  }
+  state.categories = res.data.categories;
+  renderSidebar();
+}
+
+/** Android: um link externo abre no navegador em vez de um <webview> embutido. */
+function linkCard(category) {
+  const box = document.createElement('div');
+  box.className = 'view-error link-card';
+
+  const title = document.createElement('h3');
+  title.textContent = category.title;
+
+  const text = document.createElement('p');
+  text.textContent = category.value;
+
+  const actions = document.createElement('div');
+  actions.className = 'row';
+
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'btn sm';
+  open.textContent = 'Abrir no navegador';
+  open.addEventListener('click', () => {
+    if (window.mistOpenExternal) window.mistOpenExternal(category.value);
+  });
+
+  const edit = document.createElement('button');
+  edit.type = 'button';
+  edit.className = 'btn sm ghost';
+  edit.textContent = 'Editar categoria';
+  edit.addEventListener('click', () => openForm(category));
+
+  actions.append(open, edit);
+  box.append(title, text, actions);
+  return box;
+}
+
 async function toggleGroup(group) {
   const next = !group.collapsed;
   group.collapsed = next;
@@ -375,9 +455,15 @@ function updateActive() {
     item.classList.toggle('on', item.dataset.id === state.currentId);
   });
   const total = flattenLeaves().length;
-  el.foot.textContent = total
-    ? 'ALT+1 … ALT+' + Math.min(total, 9) + ' · CTRL+K'
-    : 'CTRL+K';
+  if (window.MIST_MOBILE) {
+    el.foot.textContent = total
+      ? total + ' ferramenta(s) · v' + (window.mistAppVersion ? window.mistAppVersion() : '')
+      : 'v' + (window.mistAppVersion ? window.mistAppVersion() : '');
+  } else {
+    el.foot.textContent = total
+      ? 'ALT+1 … ALT+' + Math.min(total, 9) + ' · CTRL+K'
+      : 'CTRL+K';
+  }
   el.empty.hidden = state.categories.length > 0 || state.currentId !== null;
 }
 
@@ -427,16 +513,21 @@ async function ensureView(category) {
   state.views.set(category.id, entry);
 
   if (category.type === 'link') {
-    const webview = document.createElement('webview');
-    webview.className = 'embed-link';
-    webview.setAttribute('allowpopups', 'false');
-    webview.src = category.value;
-    webview.addEventListener('did-fail-load', (event) => {
-      if (event.errorCode === -3) return; // abortado por navegação normal
-      viewError(section, category, 'A página não abriu (' + (event.errorDescription || 'erro de rede') + ').');
-    });
-    entry.node = webview;
-    section.appendChild(webview);
+    if (window.MIST_MOBILE) {
+      // no Android não há <webview>: o link abre no navegador do sistema
+      section.appendChild(linkCard(category));
+    } else {
+      const webview = document.createElement('webview');
+      webview.className = 'embed-link';
+      webview.setAttribute('allowpopups', 'false');
+      webview.src = category.value;
+      webview.addEventListener('did-fail-load', (event) => {
+        if (event.errorCode === -3) return; // abortado por navegação normal
+        viewError(section, category, 'A página não abriu (' + (event.errorDescription || 'erro de rede') + ').');
+      });
+      entry.node = webview;
+      section.appendChild(webview);
+    }
   } else {
     // pré-check para dar um cartão de erro decente em vez de um iframe vazio
     const res = await api.readHtml(category.id);
@@ -448,8 +539,10 @@ async function ensureView(category) {
     const iframe = document.createElement('iframe');
     iframe.setAttribute('title', category.title);
     iframe.setAttribute('allow', 'clipboard-write; clipboard-read');
-    // protocolo próprio: caminhos relativos e origem separada por categoria
-    iframe.src = 'mist-app://category/' + encodeURIComponent(category.id) + '/';
+    // desktop: protocolo próprio (mist-app://); Android: assets do APK ou /user/
+    iframe.src = window.MIST_MOBILE
+      ? window.mistToolUrl(category)
+      : 'mist-app://category/' + encodeURIComponent(category.id) + '/';
     iframe.addEventListener('error', () => viewError(section, category, 'Não foi possível carregar o HTML desta categoria.'));
     entry.node = iframe;
     section.appendChild(iframe);
@@ -894,12 +987,14 @@ function paletteEntries() {
     hint: 'Ctrl+N',
     run: () => openForm(null)
   });
-  entries.push({
-    kind: 'action',
-    label: 'Abrir pasta de dados',
-    hint: 'categories.json e html/',
-    run: () => api.openDataFolder()
-  });
+  if (!window.MIST_MOBILE) {
+    entries.push({
+      kind: 'action',
+      label: 'Abrir pasta de dados',
+      hint: 'categories.json e html/',
+      run: () => api.openDataFolder()
+    });
+  }
 
   return entries;
 }

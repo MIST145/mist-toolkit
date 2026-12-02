@@ -7,8 +7,9 @@
      contextIsolation + sandbox + ausência de Node no renderer, não do CSP. -->
 <!-- O shell corre sozinho e pode ser restrito; as categorias são servidas
      pelo protocolo mist-app:// como documentos próprios, sem herdar este CSP. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-src mist-app:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://appassets.androidplatform.net; frame-src mist-app: https://appassets.androidplatform.net; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05080d">
 <title>MIST // Toolkit</title>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -158,6 +159,8 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
+<!-- camada de plataforma Android; no desktop não faz nada (o preload já definiu window.mist) -->
+<script src="mobile.js"></script>
 <script src="renderer.js"></script>
 </body>
 </html>

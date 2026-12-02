@@ -1,0 +1,86 @@
+plugins {
+  id 'com.android.application'
+}
+
+/* ── versão: uma só fonte de verdade (package.json da raiz) ── */
+def pkgFile = rootProject.file('../package.json')
+def pkg = new groovy.json.JsonSlurper().parse(pkgFile)
+def versionParts = pkg.version.tokenize('.').collect { it as int }
+def vCode = versionParts.inject(0) { acc, part -> acc * 100 + part }
+
+/* ── a app Android reutiliza o shell e as ferramentas do desktop ── */
+def sharedRenderer = rootProject.file('../src/renderer')
+def sharedTools = rootProject.file('../resources/seed/html')
+def sharedSeed = rootProject.file('../resources/seed/categories.json')
+
+/* ── assinatura: keystore.properties na pasta android/ (opcional) ── */
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+  keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+android {
+  namespace 'com.mist.toolkit'
+  compileSdk 34
+
+  defaultConfig {
+    applicationId 'com.mist.toolkit'
+    minSdk 24
+    targetSdk 34
+    versionCode vCode
+    versionName pkg.version
+  }
+
+  signingConfigs {
+    release {
+      if (keystoreProps.containsKey('storeFile')) {
+        storeFile rootProject.file(keystoreProps.getProperty('storeFile'))
+        storePassword keystoreProps.getProperty('storePassword')
+        keyAlias keystoreProps.getProperty('keyAlias')
+        keyPassword keystoreProps.getProperty('keyPassword')
+      }
+    }
+  }
+
+  buildTypes {
+    release {
+      minifyEnabled false
+      shrinkResources false
+      // sem keystore configurado, a release fica assinada como debug (instala na mesma)
+      signingConfig keystoreProps.containsKey('storeFile')
+        ? signingConfigs.release
+        : signingConfigs.debug
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+    }
+  }
+
+  sourceSets {
+    main {
+      assets.srcDirs += [layout.buildDirectory.dir('generatedAssets').get().asFile]
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+
+  packagingOptions {
+    resources.excludes += ['META-INF/*']
+  }
+
+  lint {
+    abortOnError false
+  }
+}
+
+/* copia src/renderer → assets/app, resources/seed/html → assets/tools, seed json → assets/seed */
+tasks.register('syncWebAssets', Sync) {
+  into layout.buildDirectory.dir('generatedAssets')
+  into('app') { from(sharedRenderer) }
+  into('tools') { from(sharedTools) }
+  into('seed') { from(sharedSeed) }
+}
+
+tasks.named('preBuild').configure { dependsOn 'syncWebAssets' }

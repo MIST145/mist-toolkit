@@ -1,6 +1,8 @@
-# MIST // Toolkit (Electron)
+# MIST // Toolkit (Electron + Android)
 
-Aplicação desktop Windows que empacota as 5 ferramentas do `MIST // Toolkit` original (File Scanner, List Converter, Renamer, Weight Editor, Image Finder) e acrescenta **gestão completa de categorias**: criar, editar, eliminar e reordenar, com categorias de **HTML local** ou de **link externo**.
+Aplicação que empacota as 5 ferramentas do `MIST // Toolkit` original (File Scanner, List Converter, Renamer, Weight Editor, Image Finder) e acrescenta **gestão completa de categorias**: criar, editar, eliminar e reordenar, com categorias de **HTML local** ou de **link externo**.
+
+Corre em **Windows (Electron)** e em **Android (APK)** — as ferramentas e as categorias são exactamente as mesmas; só a plataforma muda.
 
 O visual, as fontes (Orbitron / Share Tech Mono), as cores e o isolamento de cada ferramenta num `<iframe>` próprio foram mantidos exatamente como no HTML original. O `SHIM` de clipboard continua a ser injetado em cada iframe.
 
@@ -11,8 +13,51 @@ Instalador oficial (compilado no GitHub Actions, runner `windows-latest`):
 **https://github.com/MIST145/mist-toolkit/releases/latest**
 
 → `MIST-Toolkit-Setup-<versão>.exe` (≈78 MB, Windows x64)
+→ `MIST-Toolkit-<versão>.apk` (≈120 KB, Android 7.0+)
 
 Repositório: https://github.com/MIST145/mist-toolkit
+
+---
+
+## Versão Android (APK)
+
+A mesma app, portada para telemóvel sem duplicar as ferramentas: o `src/renderer/` (shell) e o `resources/seed/html/` (ferramentas) são **os mesmos ficheiros** que o desktop usa — o Gradle copia-os para os assets do APK no build.
+
+**Instalar**: descarrega o `MIST-Toolkit-<versão>.apk` da release, abre-o no telemóvel e autoriza *instalar de fontes desconhecidas*. Instala por cima da versão anterior (a assinatura é estável).
+
+### Como funciona
+
+| Desktop (Electron) | Android (WebView) |
+|---|---|
+| `mist-app://category/<id>/` | `https://appassets.androidplatform.net/assets/tools/<ficheiro>` (asset do APK) e `/user/<ficheiro>` (HTML importado) |
+| `preload.js` → `window.mist` (IPC) | `src/renderer/mobile.js` → `window.mist` (store em JS + `MistNative`) |
+| `categories-store.js` (fs + JSON) | mesmo modelo de dados, gravado via bridge em `files/categories.json` |
+| `dialog.showOpenDialog` | Storage Access Framework (seletor de ficheiros/pastas do Android) |
+| `will-download` + Guardar como | `MediaStore` → `Downloads/MIST Toolkit/` |
+| `<webview>` para categorias Link | abre no navegador do telemóvel |
+| `src/main/shim.js` (clipboard) | `android/app/src/main/assets/shim/mobile-shim.js` (clipboard, `<input type=file>`, `<a download>` e `showDirectoryPicker`) |
+
+O shim móvel é injetado nas ferramentas pelo `AssetRouter`, por isso os HTML das ferramentas continuam sem uma linha alterada:
+
+- **`<input type=file>` e `webkitdirectory`** → seletor do Android; os ficheiros chegam à ferramenta como `File` com `webkitRelativePath`, tal como no browser.
+- **`showDirectoryPicker`** (Renamer, Image Finder) → handle emulado por cima do SAF: listar, ler, escrever e apagar ficheiros na pasta escolhida.
+- **`<a download>` com `blob:`** → o ficheiro vai para `Downloads/MIST Toolkit/`.
+- **`navigator.clipboard`** → fallback `execCommand` quando o WebView não expõe a API.
+
+### Limites conhecidos
+
+- Ficheiros com mais de 2 MB não são carregados para dentro da ferramenta (imagens de packs normais ficam muito abaixo disso); o limite global por pasta é 96 MB.
+- Um HTML importado é servido sozinho em `/user/<ficheiro>` — caminhos relativos para ficheiros ao lado dele não existem no telemóvel (no desktop funcionam).
+- Não há atalhos de teclado: a sidebar é uma gaveta e cada item tem setas para subir/descer na ordem.
+
+### Compilar o APK
+
+```bash
+npm run build:android
+# → android/app/build/outputs/apk/release/app-release.apk
+```
+
+Requer JDK 17 + Android SDK 34 (`ANDROID_HOME`). O workflow compila também no GitHub Actions (job `android`, runner `ubuntu-latest`). A assinatura usa `android/keystore/mist-toolkit.jks` + `android/keystore.properties` (projeto pessoal: manter o mesmo keystore para as actualizações instalarem por cima).
 
 ---
 
@@ -146,7 +191,17 @@ mist-toolkit/
 │   └── renderer/
 │       ├── index.html
 │       ├── renderer.js
-│       └── style.css             # CSS original + adições do CRUD
+│       ├── mobile.js             # camada Android (no-op no desktop)
+│       └── style.css             # CSS original + CRUD + gaveta móvel
+├── android/                      # app Android (WebView + bridge nativo)
+│   ├── app/build.gradle          # copia src/renderer e resources/seed/html para os assets
+│   ├── app/src/main/java/com/mist/toolkit/
+│   │   ├── MainActivity.java     # WebView, seletor de ficheiros/pastas, back
+│   │   ├── AssetRouter.java      # serve a app em https://appassets.androidplatform.net
+│   │   ├── MistBridge.java       # @JavascriptInterface (estado, ficheiros, downloads)
+│   │   └── Saf.java              # ler/escrever/apagar em pastas escolhidas (SAF)
+│   ├── app/src/main/assets/shim/mobile-shim.js
+│   └── keystore/                 # assinatura estável do APK
 ├── test/smoke.js                 # 22 verificações end-to-end
 ├── scripts/publish-github.js     # repo + build + release com o .exe
 └── .github/workflows/build-release.yml

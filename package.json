@@ -1,8 +1,8 @@
 {
   "name": "mist-toolkit",
   "productName": "MIST Toolkit",
-  "version": "1.3.0",
-  "description": "MIST // Toolkit - desktop toolkit (FiveM asset helpers) with editable categories",
+  "version": "1.4.0",
+  "description": "MIST // Toolkit - desktop + Android toolkit (FiveM asset helpers) with editable categories",
   "main": "src/main/main.js",
   "author": {
     "name": "mistsd"
@@ -13,7 +13,8 @@
     "start": "electron .",
     "dev": "electron . --dev",
     "build:win": "electron-builder --win --x64",
-    "publish:github": "node scripts/publish-github.js"
+    "publish:github": "node scripts/publish-github.js",
+    "build:android": "cd android && ./gradlew assembleRelease"
   },
   "devDependencies": {
     "electron": "^33.4.11",
