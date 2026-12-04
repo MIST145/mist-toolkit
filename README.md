@@ -49,6 +49,8 @@ O shim móvel é injetado nas ferramentas pelo `AssetRouter`, por isso os HTML d
 As categorias de link abrem **dentro da app**, na própria área da categoria, como as de HTML:
 
 - Ao escolher a categoria, a página carrega numa WebView nativa que cobre a área da ferramenta; a barra superior continua acessível (gaveta e pesquisa).
+- A altura da barra é medida no shell e enviada ao nativo (`openLink(url, título, topoCss)`), porque ela inclui `env(safe-area-inset-top)`: o recorte do ecrã deixa de tapar a barra.
+- Os modais (nova categoria, gestão, paleta) começam abaixo da barra, por isso o menu continua sempre alcançável.
 - A gaveta, o formulário e a paleta passam por cima: a WebView esconde-se e volta a aparecer quando fechas.
 - O botão **voltar** navega para trás na página; no início do histórico fecha-a e voltas ao cartão da categoria.
 - O cartão por baixo guarda sempre as saídas: **Abrir dentro da app**, **Abrir no navegador** (para sites que exigem o Chrome) e **Editar categoria**.
@@ -134,6 +136,18 @@ Três caminhos, todos para o **mesmo** formulário:
 - **Atalhos**: `Alt+1` … `Alt+9` seguem a ordem das categorias (as que abrem vista) e funcionam mesmo com o foco dentro da ferramenta ou do webview.
 - As 5 categorias originais são editáveis e elimináveis como qualquer outra.
 
+### Gestão: favoritos, abas e página inicial
+
+O botão **Gestão** (roda dentada, no fundo da sidebar) abre um ecrã com duas partes:
+
+- **Página inicial** — escolhe onde a app arranca: *Nenhuma* (primeira da lista), uma **categoria** existente, um **link** (`https://…`) ou um **ficheiro HTML**. Nos dois últimos casos é criada/atualizada uma categoria chamada **Início**, que podes editar como qualquer outra. A escolha fica gravada em `categories.json` (`settings.home`) e é respeitada em todos os arranques; se a categoria for eliminada, a preferência limpa-se sozinha.
+- **Tudo criado** — lista completa, incluindo abas desativadas e categorias dentro de grupos, com:
+  - **★ favorito**: a categoria sobe para o topo da sidebar, na secção *Favoritos*;
+  - **interruptor**: desativa a aba (fica escondida da sidebar, sem apagar nada nem perder o HTML);
+  - **lápis / caixote**: editar e eliminar.
+
+Uma aba desativada também desaparece da paleta (`Ctrl+K`) e da numeração `Alt+N`; para voltar basta ligar o interruptor outra vez.
+
 ### Grupos e subcategorias
 
 Uma categoria pode ser um **grupo**: uma pasta expansível na sidebar que só organiza.
@@ -164,7 +178,15 @@ Cada categoria é um documento servido pelo protocolo interno `mist-app://catego
 - A categoria fica **cross-origin** em relação ao shell: não alcança `parent.mist`, e cada uma tem o seu próprio `localStorage`.
 - O shim de clipboard continua a ser injetado no HTML servido.
 
-**Link externo** — colas um URL `http(s)://` e a página abre **dentro da aplicação** num `<webview>` dedicado àquela categoria (nunca no browser do sistema). Se a página falhar, aparece um cartão com "Tentar de novo" e "Editar categoria".
+**Link externo** — colas um URL `http(s)://` e escolhes **como abre**, no campo *Ao abrir esta categoria*:
+
+| Modo | O que acontece ao selecionar a categoria |
+|---|---|
+| **Na app** (omissão) | abre logo dentro da app: `<webview>` dedicado no desktop, WebView nativa no Android |
+| **No browser** | abre logo no navegador do sistema; fica um cartão com "Abrir outra vez" |
+| **Perguntar** | mostra sempre o cartão com as opções *Abrir dentro da app* / *Abrir no navegador* / *Editar* |
+
+Se a página falhar, aparece um cartão com "Tentar de novo" e "Editar categoria".
 
 ### Ícone e cor
 
@@ -232,6 +254,9 @@ mist-toolkit/
 | `fs:read-html` | ler o `.html` de uma categoria (pré-check antes de montar a vista) |
 | `categories:import-files` | criar categorias a partir de `.html` largados na sidebar |
 | `app:open-data-folder` | abrir a pasta de dados |
+| `settings:get` | ler preferências (página inicial) |
+| `settings:save` | gravar preferências |
+| `app:open-external` | abrir um URL no navegador do sistema (modo *No browser*) |
 
 ---
 

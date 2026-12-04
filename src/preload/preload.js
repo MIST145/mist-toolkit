@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld('mist', {
   pickHtmlFile: () => invoke('dialog:pick-html-file'),
   importDroppedFiles: (files) => invoke('categories:import-files', files),
   readHtml: (id) => invoke('fs:read-html', id),
+  getSettings: () => invoke('settings:get'),
+  saveSettings: (payload) => invoke('settings:save', payload),
+  openExternal: (url) => invoke('app:open-external', url),
   openDataFolder: () => invoke('app:open-data-folder'),
   revealDownload: (filePath) => invoke('downloads:reveal', filePath),
 

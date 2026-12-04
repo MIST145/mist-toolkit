@@ -19,7 +19,12 @@ const state = {
   icon: '',
   color: '',
   dragId: null,
-  pendingDelete: null
+  pendingDelete: null,
+  mode: 'app',
+  homeKind: 'none',
+  homePicked: '',
+  forceApp: new Set(),
+  settings: { home: { id: '', autoId: '' } }
 };
 
 const el = {};
@@ -29,8 +34,12 @@ const el = {};
  'iconPreview', 'iconToggle', 'iconName', 'fColor', 'fColorHex', 'colorReset', 'iconPanel',
  'iconSearch', 'iconGrid',
  'pasteWrap', 'fileWrap', 'fHtml', 'fPath', 'fPick', 'linkFields', 'fUrl', 'fErr',
+ 'linkModeField', 'modeSeg',
  'confirmOverlay', 'confirmText', 'confirmClose', 'confirmCancel', 'confirmOk', 'toasts',
- 'paletteOverlay', 'paletteInput', 'paletteList']
+ 'paletteOverlay', 'paletteInput', 'paletteList',
+ 'manageBtn', 'manageOverlay', 'manageClose', 'manageDone', 'mgList',
+ 'homeSeg', 'homeCatWrap', 'homeCat', 'homeLinkWrap', 'homeLink',
+ 'homeHtmlWrap', 'homeHtmlPath', 'homeHtmlPick', 'homeSave', 'homeNow']
   .forEach((id) => { el[id] = document.getElementById(id); });
 
 const api = window.mist;
@@ -141,10 +150,18 @@ function childrenOf(parentId) {
   return state.categories.filter((node) => (node.parentId || null) === key);
 }
 
+/** Aba desativada: continua guardada, só não aparece na sidebar. */
+const isOff = (cat) => Boolean(cat && cat.off);
+
+/** Filhos visíveis (uma aba desativada esconde também o que está dentro dela). */
+function visibleChildrenOf(parentId) {
+  return childrenOf(parentId).filter((node) => !isOff(node));
+}
+
 function flattenLeaves() {
   const out = [];
   const walk = (parentId) => {
-    for (const node of childrenOf(parentId)) {
+    for (const node of visibleChildrenOf(parentId)) {
       if (node.kind === 'group') walk(node.id);
       else out.push(node);
     }
@@ -238,6 +255,14 @@ function renderSidebar() {
       });
     }
 
+    if (cat.fav) {
+      const mark = document.createElement('span');
+      mark.className = 'fav-mark';
+      mark.textContent = '★';
+      mark.title = 'Favorito';
+      item.appendChild(mark);
+    }
+
     const acts = document.createElement('span');
     acts.className = 'acts';
 
@@ -323,11 +348,28 @@ function renderSidebar() {
     });
 
     if (cat.kind === 'group' && !cat.collapsed) {
-      for (const child of childrenOf(cat.id)) buildNode(child, depth + 1, container);
+      for (const child of visibleChildrenOf(cat.id)) buildNode(child, depth + 1, container);
     }
   };
 
-  for (const root of childrenOf(null)) buildNode(root, 0, el.nav);
+  const roots = visibleChildrenOf(null);
+  const favourites = roots.filter((node) => node.fav);
+  const others = roots.filter((node) => !node.fav);
+
+  if (favourites.length) {
+    const label = document.createElement('div');
+    label.className = 'nav-label';
+    label.textContent = 'Favoritos';
+    el.nav.appendChild(label);
+    for (const node of favourites) buildNode(node, 0, el.nav);
+    if (others.length) {
+      const rest = document.createElement('div');
+      rest.className = 'nav-label';
+      rest.textContent = 'Tudo';
+      el.nav.appendChild(rest);
+    }
+  }
+  for (const node of others) buildNode(node, 0, el.nav);
   updateActive();
 }
 
@@ -399,10 +441,32 @@ async function moveRelative(cat, delta) {
   renderSidebar();
 }
 
-/** Abre a página da categoria Link na WebView nativa (dentro da app). */
-function openLinkInline(category) {
-  if (window.mistOpenLink) return window.mistOpenLink(category.value, category.title);
+/** Altura real da barra superior em CSS px (o Android precisa dela para o overlay). */
+function barOffsetCss() {
+  const bar = document.querySelector('.mbar');
+  const bottom = bar ? bar.getBoundingClientRect().bottom : 0;
+  return Math.max(54, Math.round(bottom));
+}
+
+function openExternalUrl(url) {
+  if (!url) return false;
+  if (window.MIST_MOBILE && window.mistOpenExternal) return window.mistOpenExternal(url);
+  if (api && api.openExternal) return api.openExternal(url);
+  if (window.mistOpenExternal) return window.mistOpenExternal(url);
   return false;
+}
+
+/** Abre a página da categoria Link dentro da app (WebView nativa ou <webview>). */
+function openLinkInline(category) {
+  if (window.MIST_MOBILE) {
+    if (!window.mistOpenLink) return false;
+    return window.mistOpenLink(category.value, category.title, barOffsetCss());
+  }
+  if (state.forceApp.has(category.id)) return true;
+  state.forceApp.add(category.id);
+  invalidateView(category.id);
+  show(category.id);
+  return true;
 }
 
 /** Esconde a página Link nativa enquanto há gaveta/formulário por cima. */
@@ -414,7 +478,7 @@ function mobileOverlay(open) {
  * Android: o link abre numa WebView nativa da própria app; o cartão fica por
  * baixo e serve de rede de segurança (reabrir, abrir no navegador, editar).
  */
-function linkCard(category) {
+function linkCard(category, variant) {
   const box = document.createElement('div');
   box.className = 'view-error link-card';
 
@@ -437,9 +501,7 @@ function linkCard(category) {
   external.type = 'button';
   external.className = 'btn sm ghost';
   external.textContent = 'Abrir no navegador';
-  external.addEventListener('click', () => {
-    if (window.mistOpenExternal) window.mistOpenExternal(category.value);
-  });
+  external.addEventListener('click', () => openExternalUrl(category.value));
 
   const edit = document.createElement('button');
   edit.type = 'button';
@@ -448,7 +510,14 @@ function linkCard(category) {
   edit.addEventListener('click', () => openForm(category));
 
   actions.append(open, external, edit);
-  box.append(title, text, actions);
+
+  const note = document.createElement('p');
+  note.className = 'link-note';
+  if (variant === 'browser') note.textContent = 'Aberto no navegador do sistema.';
+  else if (variant === 'ask') note.textContent = 'Esta categoria pergunta de cada vez. Escolhe como abrir:';
+  else note.textContent = 'A abrir dentro da app.';
+
+  box.append(title, text, note, actions);
   return box;
 }
 
@@ -533,9 +602,16 @@ async function ensureView(category) {
   state.views.set(category.id, entry);
 
   if (category.type === 'link') {
-    if (window.MIST_MOBILE) {
+    const mode = state.forceApp.has(category.id) ? 'app' : (category.mode || 'app');
+
+    if (mode === 'ask') {
+      section.appendChild(linkCard(category, 'ask'));
+    } else if (mode === 'browser') {
+      section.appendChild(linkCard(category, 'browser'));
+      openExternalUrl(category.value);
+    } else if (window.MIST_MOBILE) {
       // Android: o cartão fica por baixo e a página abre por cima, na própria app
-      section.appendChild(linkCard(category));
+      section.appendChild(linkCard(category, 'app'));
       openLinkInline(category);
     } else {
       const webview = document.createElement('webview');
@@ -614,6 +690,12 @@ async function show(id) {
   });
   updateActive();
 
+  // voltar a uma categoria Link (vista em cache) tem de reabrir a página
+  if (window.MIST_MOBILE && category.type === 'link') {
+    const mode = state.forceApp.has(category.id) ? 'app' : (category.mode || 'app');
+    if (mode === 'app') openLinkInline(category);
+  }
+
   try {
     localStorage.setItem('mist-kit-tab', category.id);
     history.replaceState(null, '', '#' + category.id);
@@ -626,7 +708,7 @@ async function show(id) {
 
 /* ═══════════════════ carregamento ═══════════════════ */
 
-async function reloadCategories({ remember = true } = {}) {
+async function reloadCategories({ remember = true, useHome = false } = {}) {
   const res = await api.listCategories();
   if (!res.ok) {
     toast(res.error || 'Não foi possível ler as categorias.', 'err');
@@ -643,7 +725,13 @@ async function reloadCategories({ remember = true } = {}) {
   }
 
   let target = null;
-  if (remember && state.currentId) target = state.categories.find((c) => c.id === state.currentId);
+  if (useHome) {
+    const homeId = state.settings && state.settings.home ? state.settings.home.id : '';
+    if (homeId) {
+      target = state.categories.find((c) => c.id === homeId && c.kind !== 'group' && !isOff(c)) || null;
+    }
+  }
+  if (!target && remember && state.currentId) target = state.categories.find((c) => c.id === state.currentId);
   if (!target) {
     let stored = null;
     try { stored = localStorage.getItem('mist-kit-tab'); } catch (e) {}
@@ -665,7 +753,18 @@ function setType(type) {
   });
   el.htmlFields.hidden = state.kind !== 'leaf' || state.type !== 'html';
   el.linkFields.hidden = state.kind !== 'leaf' || state.type !== 'link';
+  el.linkModeField.hidden = state.kind !== 'leaf' || state.type !== 'link';
   el.groupHint.hidden = state.kind !== 'group';
+}
+
+/** app = abre dentro da app · browser = abre no navegador · ask = pergunta */
+function setMode(mode) {
+  state.mode = mode === 'browser' || mode === 'ask' ? mode : 'app';
+  el.modeSeg.querySelectorAll('.seg-b').forEach((btn) => {
+    const on = btn.dataset.mode === state.mode;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
 }
 
 function setSrc(src) {
@@ -776,6 +875,7 @@ function openForm(category) {
   renderIconGrid('');
   el.fHtml.value = '';
   el.fUrl.value = category && category.type === 'link' ? category.value : '';
+  setMode(category && category.type === 'link' ? category.mode || 'app' : 'app');
   el.fPath.value = state.pickedValue || '';
   el.modalSave.textContent = category ? 'Guardar alterações' : 'Criar categoria';
 
@@ -856,6 +956,7 @@ async function saveForm() {
     const url = el.fUrl.value.trim();
     if (!/^https?:\/\/\S+$/i.test(url)) return showErr('Usa um URL completo, começando por http:// ou https://.');
     payload.value = url;
+    payload.mode = state.mode;
   } else if (state.src === 'paste') {
     const html = el.fHtml.value.trim();
     if (html) {
@@ -879,6 +980,7 @@ async function saveForm() {
 
   const saved = res.data.category;
   state.categories = res.data.categories;
+  state.forceApp.delete(saved.id);
   closeForm();
   invalidateView(saved.id);
   renderSidebar();
@@ -1184,6 +1286,38 @@ function bindUi() {
     if (btn) setSrc(btn.dataset.src);
   });
 
+  el.modeSeg.addEventListener('click', (event) => {
+    const btn = event.target.closest('.seg-b');
+    if (btn) setMode(btn.dataset.mode);
+  });
+
+  /* ── gestão ── */
+  el.manageBtn.addEventListener('click', () => {
+    if (document.body.classList.contains('sb-open')) document.body.classList.remove('sb-open');
+    openManage();
+  });
+  el.manageClose.addEventListener('click', closeManage);
+  el.manageDone.addEventListener('click', closeManage);
+  el.manageOverlay.addEventListener('mousedown', (event) => {
+    if (event.target === el.manageOverlay) closeManage();
+  });
+
+  el.homeSeg.addEventListener('click', (event) => {
+    const btn = event.target.closest('.seg-b');
+    if (btn) setHomeKind(btn.dataset.home, homeTarget());
+  });
+
+  el.homeSave.addEventListener('click', saveHome);
+
+  el.homeHtmlPick.addEventListener('click', async () => {
+    const res = await api.pickHtmlFile();
+    if (!res.ok) return toast(res.error || 'Não foi possível abrir o explorador.', 'err');
+    if (res.data.canceled) return;
+    state.homePicked = res.data.value;
+    el.homeHtmlPath.value = res.data.value;
+    if (res.data.copied) toast('Copiado para html/ como ' + res.data.name, 'ok');
+  });
+
   el.fPick.addEventListener('click', async () => {
     const res = await api.pickHtmlFile();
     if (!res.ok) return showErr(res.error || 'Não foi possível abrir o explorador.');
@@ -1313,6 +1447,7 @@ function bindUi() {
     }
 
     if (event.key === 'Escape') {
+      if (!el.manageOverlay.hidden) return closeManage();
       if (!el.paletteOverlay.hidden) return closePalette();
       if (!el.confirmOverlay.hidden) return closeConfirm();
       if (!el.overlay.hidden) return closeForm();
@@ -1327,6 +1462,240 @@ function bindUi() {
   });
 }
 
+/* ═══════════════════ gestão ═══════════════════ */
+
+const HOME_ICON = '<svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/></svg>';
+const STAR_ICON = '<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17.3 6.5 20.2l1.1-6.2L3 9.6l6.3-.9z"/></svg>';
+const MODE_LABEL = { app: 'na app', browser: 'no browser', ask: 'pergunta' };
+
+function openManage() {
+  if (!state.categories.length && !state.settings) return;
+  el.manageOverlay.hidden = false;
+  mobileOverlay(true);
+  renderManage();
+}
+
+function closeManage() {
+  el.manageOverlay.hidden = true;
+  mobileOverlay(false);
+}
+
+function homeTarget() {
+  const id = state.settings && state.settings.home ? state.settings.home.id : '';
+  if (!id) return null;
+  return state.categories.find((c) => c.id === id) || null;
+}
+
+function autoHomeId() {
+  return (state.settings && state.settings.home && state.settings.home.autoId) || '';
+}
+
+function setHomeKind(kind, target) {
+  state.homeKind = kind === 'category' || kind === 'link' || kind === 'html' ? kind : 'none';
+  el.homeSeg.querySelectorAll('.seg-b').forEach((btn) => {
+    const on = btn.dataset.home === state.homeKind;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  el.homeCatWrap.hidden = state.homeKind !== 'category';
+  el.homeLinkWrap.hidden = state.homeKind !== 'link';
+  el.homeHtmlWrap.hidden = state.homeKind !== 'html';
+
+  if (state.homeKind === 'category') {
+    const leaves = state.categories.filter((c) => c.kind !== 'group');
+    el.homeCat.textContent = '';
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = '— primeira da lista —';
+    el.homeCat.appendChild(none);
+    for (const leaf of leaves) {
+      const option = document.createElement('option');
+      option.value = leaf.id;
+      option.textContent = leaf.title + (isOff(leaf) ? ' (desativada)' : '');
+      el.homeCat.appendChild(option);
+    }
+    el.homeCat.value = target && target.id !== autoHomeId() ? target.id : '';
+    el.homeCat.disabled = leaves.length === 0;
+  }
+
+  if (state.homeKind === 'link') {
+    if (target && target.type === 'link') el.homeLink.value = target.value;
+    else if (!el.homeLink.value.trim()) el.homeLink.value = 'https://mist145.github.io/';
+  }
+
+  if (state.homeKind === 'html') {
+    if (target && target.type === 'html') state.homePicked = target.value;
+    el.homeHtmlPath.value = state.homePicked || '';
+  }
+}
+
+function renderManage() {
+  const target = homeTarget();
+  let kind = 'none';
+  if (target) {
+    kind = target.id === autoHomeId() ? (target.type === 'html' ? 'html' : 'link') : 'category';
+  }
+  setHomeKind(kind, target);
+  el.homeNow.textContent = target ? 'Agora: ' + target.title : 'Agora: primeira categoria da lista';
+  renderManageList();
+}
+
+function renderManageList() {
+  el.mgList.textContent = '';
+  if (!state.categories.length) {
+    const empty = document.createElement('p');
+    empty.className = 'mg-empty';
+    empty.textContent = 'Ainda não há nada criado.';
+    el.mgList.appendChild(empty);
+    return;
+  }
+
+  const depthOf = (cat) => {
+    let depth = 0;
+    let cursor = cat;
+    const seen = new Set();
+    while (cursor && cursor.parentId && !seen.has(cursor.parentId)) {
+      seen.add(cursor.parentId);
+      cursor = state.categories.find((c) => c.id === cursor.parentId);
+      depth += 1;
+    }
+    return depth;
+  };
+
+  const rows = [...state.categories].sort((a, b) => {
+    if (a.kind === 'group' && b.kind !== 'group') return -1;
+    if (b.kind === 'group' && a.kind !== 'group') return 1;
+    return 0;
+  });
+
+  for (const cat of rows) {
+    const row = document.createElement('div');
+    row.className = 'mg-row' + (isOff(cat) ? ' off' : '');
+    row.dataset.id = cat.id;
+
+    const ico = document.createElement('span');
+    ico.className = 'mg-ico';
+    ico.innerHTML = cat.icon || DEFAULT_ICON_SVG;
+    if (cat.color) ico.style.color = cat.color;
+
+    const txt = document.createElement('span');
+    txt.className = 'mg-txt';
+    const name = document.createElement('b');
+    name.textContent = (depthOf(cat) ? '· ' : '') + cat.title;
+    const meta = document.createElement('small');
+    if (cat.kind === 'group') meta.textContent = 'grupo' + (cat.collapsed ? ' · fechado' : '');
+    else if (cat.type === 'link') meta.textContent = 'link · ' + (MODE_LABEL[cat.mode || 'app'] || 'na app');
+    else meta.textContent = 'html';
+    if (cat.fav) meta.textContent += ' · favorito';
+    txt.append(name, meta);
+
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = 'mini' + (cat.fav ? ' star-on' : '');
+    star.innerHTML = STAR_ICON;
+    star.title = cat.fav ? 'Remover dos favoritos' : 'Marcar como favorito';
+    star.setAttribute('aria-label', star.title);
+    star.setAttribute('aria-pressed', cat.fav ? 'true' : 'false');
+    star.addEventListener('click', () => patchCategory(cat, { fav: !cat.fav }));
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'mg-sw';
+    toggle.setAttribute('aria-pressed', isOff(cat) ? 'false' : 'true');
+    toggle.title = isOff(cat) ? 'Mostrar na sidebar' : 'Esconder da sidebar';
+    toggle.setAttribute('aria-label', toggle.title);
+    toggle.addEventListener('click', () => patchCategory(cat, { off: !isOff(cat) }));
+
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'mini';
+    edit.innerHTML = PENCIL;
+    edit.title = 'Editar';
+    edit.setAttribute('aria-label', 'Editar ' + cat.title);
+    edit.addEventListener('click', () => {
+      closeManage();
+      openForm(cat);
+    });
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'mini danger';
+    del.innerHTML = TRASH;
+    del.title = 'Eliminar';
+    del.setAttribute('aria-label', 'Eliminar ' + cat.title);
+    del.addEventListener('click', () => {
+      closeManage();
+      askDelete(cat);
+    });
+
+    row.append(ico, txt, star, toggle, edit, del);
+    el.mgList.appendChild(row);
+  }
+}
+
+async function patchCategory(cat, patch) {
+  const payload = Object.assign({}, cat, patch);
+  const res = await api.saveCategory(payload);
+  if (!res.ok) {
+    toast(res.error || 'Não foi possível guardar.', 'err');
+    return;
+  }
+  state.categories = res.data.categories;
+  renderSidebar();
+  renderManage();
+}
+
+async function saveHome() {
+  const kind = state.homeKind;
+  const previous = state.settings.home || { id: '', autoId: '' };
+  let home = { id: previous.id || '', autoId: previous.autoId || '' };
+
+  if (kind === 'none') {
+    home.id = '';
+  } else if (kind === 'category') {
+    home.id = el.homeCat.value || '';
+  } else {
+    const isLink = kind === 'link';
+    const autoId = previous.autoId;
+    const existing = autoId ? state.categories.find((c) => c.id === autoId) : null;
+
+    const payload = {
+      id: existing ? existing.id : undefined,
+      title: existing ? existing.title : 'Início',
+      subtitle: existing ? existing.subtitle : 'página inicial',
+      icon: existing && existing.icon ? existing.icon : HOME_ICON,
+      color: existing ? existing.color : '',
+      kind: 'leaf',
+      parentId: existing ? existing.parentId : null,
+      type: isLink ? 'link' : 'html',
+      mode: 'app'
+    };
+
+    if (isLink) {
+      const url = el.homeLink.value.trim();
+      if (!/^https?:\/\/\S+$/i.test(url)) return toast('Usa um URL completo, começando por http:// ou https://.', 'err');
+      payload.value = url;
+    } else {
+      if (!state.homePicked) return toast('Escolhe primeiro um ficheiro .html.', 'err');
+      payload.value = state.homePicked;
+    }
+
+    el.homeSave.disabled = true;
+    const res = await api.saveCategory(payload);
+    el.homeSave.disabled = false;
+    if (!res.ok) return toast(res.error || 'Não foi possível guardar o início.', 'err');
+    state.categories = res.data.categories;
+    home = { id: res.data.category.id, autoId: res.data.category.id };
+  }
+
+  const saved = await api.saveSettings({ home });
+  if (!saved.ok) return toast(saved.error || 'Não foi possível guardar o início.', 'err');
+  state.settings = saved.data.settings;
+  renderSidebar();
+  renderManage();
+  toast(kind === 'none' ? 'Sem página inicial fixa.' : 'A app passa a abrir em "' + (homeTarget() ? homeTarget().title : '') + '".', 'ok');
+}
+
 /* ═══════════════════ arranque ═══════════════════ */
 
 async function init() {
@@ -1336,6 +1705,11 @@ async function init() {
   }
 
   bindUi();
+
+  if (typeof api.getSettings === 'function') {
+    const res = await api.getSettings();
+    if (res && res.ok && res.data && res.data.settings) state.settings = res.data.settings;
+  }
 
   api.onMenuAction((action) => {
     const current = state.categories.find((c) => c.id === state.currentId) || null;
@@ -1356,7 +1730,7 @@ async function init() {
     }
   });
 
-  await reloadCategories();
+  await reloadCategories({ useHome: true });
 }
 
 init();

@@ -23,6 +23,10 @@
     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
     <span class="lbl">Nova categoria</span>
   </button>
+  <button class="add manage" id="manageBtn" type="button" title="Gestão (favoritos, abas, início)">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
+    <span class="lbl">Gestão</span>
+  </button>
   <div class="foot" id="foot">ALT+1 …</div>
 </aside>
 
@@ -96,8 +100,17 @@
       <label class="fld" id="linkFields" hidden>
         <span>URL *</span>
         <input id="fUrl" type="text" spellcheck="false" autocomplete="off" placeholder="https://exemplo.com">
-        <small class="hint">Abre dentro da app, num <code>&lt;webview&gt;</code> próprio.</small>
       </label>
+
+      <div class="fld" id="linkModeField" hidden>
+        <span>Ao abrir esta categoria</span>
+        <div class="seg seg3" id="modeSeg" role="radiogroup" aria-label="Como abrir o link">
+          <button type="button" class="seg-b on" data-mode="app" role="radio" aria-checked="true">Na app</button>
+          <button type="button" class="seg-b" data-mode="browser" role="radio" aria-checked="false">No browser</button>
+          <button type="button" class="seg-b" data-mode="ask" role="radio" aria-checked="false">Perguntar</button>
+        </div>
+        <small class="hint" id="modeHint">Na app: abre aqui dentro. No browser: abre no Chrome. Perguntar: mostra as opções de cada vez.</small>
+      </div>
 
       <div class="fld">
         <span>Ícone</span>
@@ -154,6 +167,63 @@
   <div class="modal palette" role="dialog" aria-modal="true" aria-label="Ir para">
     <input id="paletteInput" type="search" placeholder="Ir para categoria…  (Ctrl+K)" autocomplete="off" spellcheck="false" aria-controls="paletteList">
     <div class="palette-list" id="paletteList" role="listbox" aria-label="Resultados"></div>
+  </div>
+</div>
+
+<!-- ── gestão: página inicial, favoritos e abas ── -->
+<div class="overlay" id="manageOverlay" hidden>
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="manageTitle">
+    <header class="modal-h">
+      <h2 id="manageTitle">Gestão</h2>
+      <button class="x" id="manageClose" type="button" aria-label="Fechar">✕</button>
+    </header>
+
+    <div class="modal-b">
+      <section class="mg-sec">
+        <h3>Página inicial</h3>
+        <p class="hint">A app abre sempre nesta opção, seja um link ou um ficheiro HTML.</p>
+
+        <div class="seg seg4" id="homeSeg" role="radiogroup" aria-label="Página inicial">
+          <button type="button" class="seg-b on" data-home="none" role="radio" aria-checked="true">Nenhuma</button>
+          <button type="button" class="seg-b" data-home="category" role="radio" aria-checked="false">Categoria</button>
+          <button type="button" class="seg-b" data-home="link" role="radio" aria-checked="false">Link</button>
+          <button type="button" class="seg-b" data-home="html" role="radio" aria-checked="false">HTML</button>
+        </div>
+
+        <label class="fld" id="homeCatWrap" hidden>
+          <span>Categoria</span>
+          <select id="homeCat"></select>
+        </label>
+
+        <label class="fld" id="homeLinkWrap" hidden>
+          <span>URL</span>
+          <input id="homeLink" type="text" spellcheck="false" autocomplete="off" placeholder="https://mist145.github.io/">
+        </label>
+
+        <div class="fld" id="homeHtmlWrap" hidden>
+          <span>Ficheiro HTML</span>
+          <div class="row">
+            <input id="homeHtmlPath" type="text" readonly placeholder="nenhum ficheiro escolhido">
+            <button class="btn sm" id="homeHtmlPick" type="button">Escolher…</button>
+          </div>
+        </div>
+
+        <div class="row mg-actions">
+          <button class="btn sm" id="homeSave" type="button">Guardar início</button>
+          <span class="hint" id="homeNow"></span>
+        </div>
+      </section>
+
+      <section class="mg-sec">
+        <h3>Tudo criado</h3>
+        <p class="hint">A estrela marca favoritos (ficam no topo da sidebar). O interruptor esconde a aba sem eliminar.</p>
+        <div class="mg-list" id="mgList"></div>
+      </section>
+    </div>
+
+    <footer class="modal-f">
+      <button class="btn ghost" id="manageDone" type="button">Fechar</button>
+    </footer>
   </div>
 </div>
 

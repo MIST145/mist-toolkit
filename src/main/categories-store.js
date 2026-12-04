@@ -19,11 +19,25 @@ const HTML_DIR = 'html';
 const STORE_FILE = 'categories.json';
 const MAX_HTML_BYTES = 8 * 1024 * 1024;
 const TYPES = new Set(['html', 'link']);
+const MODES = new Set(['app', 'browser', 'ask']);
 
 const DEFAULT_ICON =
   '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>';
 
 let cache = null;
+
+/** Preferências da app (página inicial). Vivem no mesmo categories.json. */
+let settings = { home: { id: '', autoId: '' } };
+
+function normalizeSettings(raw) {
+  const home = raw && typeof raw.home === 'object' && raw.home ? raw.home : {};
+  return {
+    home: {
+      id: typeof home.id === 'string' ? home.id : '',
+      autoId: typeof home.autoId === 'string' ? home.autoId : ''
+    }
+  };
+}
 
 /* ─────────────────────────── caminhos ─────────────────────────── */
 
@@ -140,15 +154,19 @@ function normalizeCategory(raw) {
     subtitle: sanitizeSubtitle(raw?.subtitle),
     icon: sanitizeIcon(raw?.icon) || DEFAULT_ICON,
     color: sanitizeColor(raw?.color),
-    parentId: typeof raw?.parentId === 'string' && raw.parentId.trim() ? raw.parentId.trim() : null
+    parentId: typeof raw?.parentId === 'string' && raw.parentId.trim() ? raw.parentId.trim() : null,
+    fav: raw?.fav === true,
+    off: raw?.off === true
   };
   if (kind === 'group') {
-    return { ...base, collapsed: raw?.collapsed === true, type: null, value: '' };
+    return { ...base, collapsed: raw?.collapsed === true, type: null, value: '', mode: null };
   }
+  const type = TYPES.has(raw?.type) ? raw.type : 'html';
   return {
     ...base,
-    type: TYPES.has(raw?.type) ? raw.type : 'html',
-    value: typeof raw?.value === 'string' ? raw.value : ''
+    type,
+    value: typeof raw?.value === 'string' ? raw.value : '',
+    mode: type === 'link' ? (MODES.has(raw?.mode) ? raw.mode : 'app') : null
   };
 }
 
@@ -182,13 +200,16 @@ async function readStoreRaw(file) {
   const parsed = JSON.parse(text);
   const list = Array.isArray(parsed) ? parsed : parsed?.categories;
   if (!Array.isArray(list)) fail('categories.json inválido.');
-  return sanitizeTree(list.map(normalizeCategory));
+  return {
+    categories: sanitizeTree(list.map(normalizeCategory)),
+    settings: normalizeSettings(parsed?.settings)
+  };
 }
 
 const BACKUP_SUFFIX = '.bak';
 
-async function writeStore(file, categories) {
-  const payload = JSON.stringify({ version: 2, categories }, null, 2);
+async function writeStore(file, categories, prefs) {
+  const payload = JSON.stringify({ version: 3, categories, settings: prefs || settings }, null, 2);
   const tmp = `${file}.${process.pid}.tmp`;
   await fsp.writeFile(tmp, payload, 'utf8');
   // guarda o ficheiro que vai ser substituído: é a rede de segurança
@@ -219,7 +240,7 @@ async function ensureSeeded() {
     const seedStore = path.join(seedDir(), 'categories.json');
     if (fs.existsSync(seedStore)) {
       const seeded = await readStoreRaw(seedStore);
-      await writeStore(storeFile, seeded);
+      await writeStore(storeFile, seeded.categories, seeded.settings);
     } else {
       await writeStore(storeFile, []);
     }
@@ -234,7 +255,9 @@ async function init() {
   recoveryNotice = '';
 
   try {
-    cache = await readStoreRaw(storeFile);
+    const loaded = await readStoreRaw(storeFile);
+    cache = loaded.categories;
+    settings = loaded.settings;
     return cache;
   } catch (err) {
     console.error('[categories-store] categories.json ilegível:', err.message);
@@ -250,8 +273,10 @@ async function init() {
   }
 
   try {
-    cache = await readStoreRaw(storeFile + BACKUP_SUFFIX);
-    await writeStore(storeFile, cache);
+    const loaded = await readStoreRaw(storeFile + BACKUP_SUFFIX);
+    cache = loaded.categories;
+    settings = loaded.settings;
+    await writeStore(storeFile, cache, settings);
     recoveryNotice = `O categories.json estava inválido. Recuperei ${cache.length} categoria(s) do backup; o ficheiro antigo ficou em ${path.basename(corruptPath)}.`;
     console.log('[categories-store] recuperado do backup');
     return cache;
@@ -330,6 +355,11 @@ async function save(input = {}) {
   const type = TYPES.has(input.type) ? input.type : 'html';
   const icon = sanitizeIcon(input.icon) || existing?.icon || DEFAULT_ICON;
   const color = sanitizeColor(input.color);
+  const mode = type === 'link'
+    ? (MODES.has(input.mode) ? input.mode : (existing?.mode || 'app'))
+    : null;
+  const fav = typeof input.fav === 'boolean' ? input.fav : existing?.fav === true;
+  const off = typeof input.off === 'boolean' ? input.off : existing?.off === true;
 
   const kind = input.kind === 'group' ? 'group' : 'leaf';
   const parentId = resolveParent(input.parentId, existing ? existing.id : null);
@@ -342,8 +372,8 @@ async function save(input = {}) {
       // grupo existente: mantém-se grupo
     }
     const saved = existing
-      ? { ...existing, kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: existing.collapsed === true }
-      : { id: crypto.randomUUID(), kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: false };
+      ? { ...existing, kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: existing.collapsed === true, fav, off, mode: null }
+      : { id: crypto.randomUUID(), kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: false, fav, off, mode: null };
     cache = existing ? cache.map((c) => (c.id === saved.id ? saved : c)) : [...cache, saved];
     await writeStore(storeFile, cache);
     return { category: { ...saved }, categories: list() };
@@ -380,11 +410,11 @@ async function save(input = {}) {
 
   let saved;
   if (existing) {
-    saved = { ...existing, kind: 'leaf', title, subtitle, icon, color, type, value, parentId };
+    saved = { ...existing, kind: 'leaf', title, subtitle, icon, color, type, value, parentId, mode, fav, off };
     delete saved.collapsed;
     cache = cache.map((c) => (c.id === existing.id ? saved : c));
   } else {
-    saved = { id: crypto.randomUUID(), kind: 'leaf', title, subtitle, icon, color, type, value, parentId };
+    saved = { id: crypto.randomUUID(), kind: 'leaf', title, subtitle, icon, color, type, value, parentId, mode, fav, off };
     cache = [...cache, saved];
   }
 
@@ -416,6 +446,16 @@ async function remove(id) {
   const removedNodes = cache.filter((c) => removedIds.has(c.id));
   cache = cache.filter((c) => !removedIds.has(c.id));
 
+  let homeChanged = false;
+  if (settings.home.id && removedIds.has(settings.home.id)) {
+    settings.home.id = '';
+    homeChanged = true;
+  }
+  if (settings.home.autoId && removedIds.has(settings.home.autoId)) {
+    settings.home.autoId = '';
+    homeChanged = true;
+  }
+
   for (const node of removedNodes) {
     if (node.kind !== 'leaf' || node.type !== 'html' || !node.value) continue;
     const stillUsed = cache.some((c) => c.kind === 'leaf' && c.type === 'html' && c.value === node.value);
@@ -428,8 +468,8 @@ async function remove(id) {
     }
   }
 
-  await writeStore(storeFile, cache);
-  return { categories: list(), removed: removedNodes.length };
+  await writeStore(storeFile, cache, homeChanged ? settings : undefined);
+  return { categories: list(), removed: removedNodes.length, settings: getSettings() };
 }
 
 async function reorder(ids) {
@@ -545,6 +585,20 @@ function htmlDirPath() {
   return paths().htmlDir;
 }
 
+/* ─────────────────────────── preferências ─────────────────────────── */
+
+function getSettings() {
+  return normalizeSettings(settings);
+}
+
+async function saveSettings(input = {}) {
+  const { storeFile } = paths();
+  const home = input && typeof input.home === 'object' && input.home ? input.home : {};
+  settings = normalizeSettings({ home: { ...settings.home, ...home } });
+  await writeStore(storeFile, cache || [], settings);
+  return getSettings();
+}
+
 module.exports = {
   init,
   list,
@@ -558,6 +612,8 @@ module.exports = {
   importHtmlFile,
   writeImportedHtml,
   getRecoveryNotice,
+  getSettings,
+  saveSettings,
   htmlDirPath,
   resolveInsideHtmlDir,
   sanitizeIcon,

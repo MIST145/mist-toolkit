@@ -1,7 +1,7 @@
 {
   "name": "mist-toolkit",
   "productName": "MIST Toolkit",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "MIST // Toolkit - desktop + Android toolkit (FiveM asset helpers) with editable categories",
   "main": "src/main/main.js",
   "author": {

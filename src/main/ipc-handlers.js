@@ -22,7 +22,10 @@ const CHANNELS = [
   'fs:read-html',
   'app:open-data-folder',
   'downloads:reveal',
-  'categories:import-files'
+  'categories:import-files',
+  'settings:get',
+  'settings:save',
+  'app:open-external'
 ];
 
 function wrap(channel, handler) {
@@ -69,7 +72,10 @@ function registerIpcHandlers(getWindow) {
       value: payload.value,
       icon: payload.icon,
       color: payload.color,
-      html: payload.html
+      html: payload.html,
+      mode: payload.mode,
+      fav: payload.fav,
+      off: payload.off
     });
     notify(getWindow());
     return result;
@@ -166,6 +172,21 @@ function registerIpcHandlers(getWindow) {
   wrap('downloads:reveal', async (filePath) => {
     const ok = revealDownload(filePath);
     if (!ok) throw Object.assign(new Error('Esse ficheiro não foi descarregado nesta sessão.'), { expose: true });
+    return { ok: true };
+  });
+
+  wrap('settings:get', async () => ({ settings: store.getSettings() }));
+
+  wrap('settings:save', async (payload) => {
+    ensureObject(payload, 'Preferências inválidas.');
+    return { settings: await store.saveSettings({ home: payload.home }) };
+  });
+
+  // abrir um link no navegador do sistema (modo "no browser")
+  wrap('app:open-external', async (url) => {
+    const target = String(url || '').trim();
+    if (!/^https?:\/\/[^\s]+$/i.test(target)) fail('URL inválido.');
+    await shell.openExternal(target);
     return { ok: true };
   });
 

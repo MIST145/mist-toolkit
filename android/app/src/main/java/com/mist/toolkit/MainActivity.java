@@ -61,6 +61,8 @@ public class MainActivity extends Activity {
   private FrameLayout linkLayer;
   private WebView linkWeb;
   private boolean linkOpen;
+  /** altura real da barra superior do shell, medida em CSS px pelo JS */
+  private int linkTopCss;
 
   /** <input type=file> de uma página Link (o shim não entra em sites de terceiros) */
   private ValueCallback<Uri[]> webFileCallback;
@@ -198,12 +200,13 @@ public class MainActivity extends Activity {
    * Mostra o URL numa WebView nativa que cobre a área da ferramenta, deixando
    * a barra superior do shell acessível. É o equivalente ao <webview> do desktop.
    */
-  void openLink(final String url, final String title) {
+  void openLink(final String url, final String title, final int topCss) {
     if (url == null) return;
     final String target = url.trim();
     if (!target.startsWith("http://") && !target.startsWith("https://")) return;
 
     runOnUiThread(() -> {
+      if (topCss > 0) linkTopCss = topCss;
       if (linkWeb == null) linkWeb = createLinkWeb();
 
       FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
@@ -239,6 +242,19 @@ public class MainActivity extends Activity {
     });
   }
 
+  /** Reaplica a altura da barra (rotação, teclado, barra de estado diferente). */
+  void setLinkTop(final int topCss) {
+    if (topCss <= 0 || topCss == linkTopCss) return;
+    linkTopCss = topCss;
+    runOnUiThread(() -> {
+      if (linkWeb == null || linkLayer == null || !linkOpen) return;
+      FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) linkWeb.getLayoutParams();
+      if (lp == null) return;
+      lp.topMargin = barHeightPx();
+      linkWeb.setLayoutParams(lp);
+    });
+  }
+
   void reloadLink() {
     runOnUiThread(() -> {
       if (linkWeb != null && linkOpen) linkWeb.reload();
@@ -246,7 +262,8 @@ public class MainActivity extends Activity {
   }
 
   private int barHeightPx() {
-    return (int) (BAR_DP * getResources().getDisplayMetrics().density + 0.5f);
+    int css = linkTopCss > 0 ? linkTopCss : BAR_DP;
+    return (int) (css * getResources().getDisplayMetrics().density + 0.5f);
   }
 
   private WebView createLinkWeb() {

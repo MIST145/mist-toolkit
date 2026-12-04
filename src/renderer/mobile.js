@@ -18,6 +18,7 @@
   const MAX_HTML_BYTES = 8 * 1024 * 1024;
   const MAX_ENTRIES = 200;
   const TYPES = new Set(['html', 'link']);
+  const MODES = new Set(['app', 'browser', 'ask']);
   const DEFAULT_ICON =
     '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>';
 
@@ -124,12 +125,16 @@
       subtitle: sanitizeSubtitle(raw && raw.subtitle),
       icon: sanitizeIcon(raw && raw.icon) || DEFAULT_ICON,
       color: sanitizeColor(raw && raw.color),
-      parentId: raw && typeof raw.parentId === 'string' && raw.parentId.trim() ? raw.parentId.trim() : null
+      parentId: raw && typeof raw.parentId === 'string' && raw.parentId.trim() ? raw.parentId.trim() : null,
+      fav: Boolean(raw && raw.fav === true),
+      off: Boolean(raw && raw.off === true)
     };
-    if (kind === 'group') return Object.assign({}, base, { collapsed: raw && raw.collapsed === true, type: null, value: '' });
+    if (kind === 'group') return Object.assign({}, base, { collapsed: raw && raw.collapsed === true, type: null, value: '', mode: null });
+    const type = TYPES.has(raw && raw.type) ? raw.type : 'html';
     return Object.assign({}, base, {
-      type: TYPES.has(raw && raw.type) ? raw.type : 'html',
-      value: raw && typeof raw.value === 'string' ? raw.value : ''
+      type,
+      value: raw && typeof raw.value === 'string' ? raw.value : '',
+      mode: type === 'link' ? (MODES.has(raw && raw.mode) ? raw.mode : 'app') : null
     });
   }
 
@@ -154,15 +159,28 @@
     return list;
   }
 
+  function normalizeSettings(raw) {
+    const home = raw && typeof raw.home === 'object' && raw.home ? raw.home : {};
+    return {
+      home: {
+        id: typeof home.id === 'string' ? home.id : '',
+        autoId: typeof home.autoId === 'string' ? home.autoId : ''
+      }
+    };
+  }
+
+  let settings = normalizeSettings(null);
+
   function parseState(text) {
     const parsed = JSON.parse(text);
     const list = Array.isArray(parsed) ? parsed : parsed && parsed.categories;
     if (!Array.isArray(list)) fail('categories.json inválido.');
+    settings = normalizeSettings(parsed && parsed.settings);
     return sanitizeTree(list.map(normalizeCategory));
   }
 
   function persist() {
-    const payload = JSON.stringify({ version: 2, categories: cache }, null, 2);
+    const payload = JSON.stringify({ version: 3, categories: cache, settings: settings }, null, 2);
     if (!N.saveState(payload)) console.warn('[mobile] não consegui gravar o estado');
   }
 
@@ -267,6 +285,11 @@
     const type = TYPES.has(input.type) ? input.type : 'html';
     const icon = sanitizeIcon(input.icon) || (existing && existing.icon) || DEFAULT_ICON;
     const color = sanitizeColor(input.color);
+    const mode = type === 'link'
+      ? (MODES.has(input.mode) ? input.mode : (existing && existing.mode) || 'app')
+      : null;
+    const fav = typeof input.fav === 'boolean' ? input.fav : Boolean(existing && existing.fav);
+    const off = typeof input.off === 'boolean' ? input.off : Boolean(existing && existing.off);
     const kind = input.kind === 'group' ? 'group' : 'leaf';
     const parentId = resolveParent(input.parentId, existing ? existing.id : null);
 
@@ -275,8 +298,8 @@
         fail('Esta categoria já tem filhos; não pode passar a grupo.');
       }
       const saved = existing
-        ? Object.assign({}, existing, { kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: existing.collapsed === true })
-        : { id: uuid(), kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: false };
+        ? Object.assign({}, existing, { kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: existing.collapsed === true, fav, off, mode: null })
+        : { id: uuid(), kind, title, subtitle, icon, color, parentId, type: null, value: '', collapsed: false, fav, off, mode: null };
       cache = existing ? cache.map((c) => (c.id === saved.id ? saved : c)) : cache.concat([saved]);
       persist();
       return { category: Object.assign({}, saved), categories: list() };
@@ -307,11 +330,11 @@
 
     let saved;
     if (existing) {
-      saved = Object.assign({}, existing, { kind: 'leaf', title, subtitle, icon, color, type, value, parentId });
+      saved = Object.assign({}, existing, { kind: 'leaf', title, subtitle, icon, color, type, value, parentId, mode, fav, off });
       delete saved.collapsed;
       cache = cache.map((c) => (c.id === existing.id ? saved : c));
     } else {
-      saved = { id: uuid(), kind: 'leaf', title, subtitle, icon, color, type, value, parentId };
+      saved = { id: uuid(), kind: 'leaf', title, subtitle, icon, color, type, value, parentId, mode, fav, off };
       cache = cache.concat([saved]);
     }
 
@@ -333,6 +356,8 @@
     const removedIds = new Set(subtreeIds(id));
     const removedNodes = cache.filter((c) => removedIds.has(c.id));
     cache = cache.filter((c) => !removedIds.has(c.id));
+    if (settings.home.id && removedIds.has(settings.home.id)) settings.home.id = '';
+    if (settings.home.autoId && removedIds.has(settings.home.autoId)) settings.home.autoId = '';
     for (const node of removedNodes) {
       if (node.kind !== 'leaf' || node.type !== 'html' || !node.value) continue;
       const stillUsed = cache.some((c) => c.kind === 'leaf' && c.type === 'html' && c.value === node.value);
@@ -340,7 +365,7 @@
       if (!stillUsed && !isSeedTool(name)) N.deleteUserHtml(name);
     }
     persist();
-    return { categories: list(), removed: removedNodes.length };
+    return { categories: list(), removed: removedNodes.length, settings: getSettings() };
   }
 
   function reorder(ids) {
@@ -387,6 +412,17 @@
     node.collapsed = Boolean(collapsed);
     persist();
     return { categories: list() };
+  }
+
+  function getSettings() {
+    return normalizeSettings(settings);
+  }
+
+  function saveSettings(input) {
+    const home = input && typeof input.home === 'object' && input.home ? input.home : {};
+    settings = normalizeSettings({ home: Object.assign({}, settings.home, home) });
+    persist();
+    return getSettings();
   }
 
   function readHtml(id) {
@@ -711,6 +747,24 @@
       }
     },
 
+    openExternal: (url) => {
+      try {
+        return { ok: true, data: N.openExternal(url) };
+      } catch (err) {
+        return { ok: false, error: 'Não foi possível abrir o navegador.' };
+      }
+    },
+
+    getSettings: () => ({ ok: true, data: { settings: getSettings() } }),
+
+    saveSettings: (payload) => {
+      try {
+        return { ok: true, data: { settings: saveSettings(payload) } };
+      } catch (err) {
+        return { ok: false, error: err.expose ? err.message : 'Não foi possível guardar as preferências.' };
+      }
+    },
+
     openDataFolder: () => {
       N.toast('No Android as categorias ficam dentro da app (categorias > exportar backup).');
       return { ok: true, data: null };
@@ -748,12 +802,15 @@
 
   window.mistToolUrl = toolUrl;
   window.mistOpenExternal = (url) => N.openExternal(url);
-  window.mistOpenLink = (url, title) => {
+  window.mistOpenLink = (url, title, top) => {
     try {
-      return N.openLink(url, title) !== false;
+      return N.openLink(url, title, Number(top) || 0) !== false;
     } catch (e) {
       return false;
     }
+  };
+  window.mistLinkTop = (top) => {
+    try { N.setLinkTop(Number(top) || 0); } catch (e) {}
   };
   window.mistCloseLink = () => {
     try { N.closeLink(); } catch (e) {}
@@ -836,7 +893,7 @@
 
   /** Botão físico "voltar": fecha o que estiver aberto antes de sair. */
   window.mistBack = function () {
-    const overlays = ['paletteOverlay', 'overlay', 'confirmOverlay'];
+    const overlays = ['manageOverlay', 'paletteOverlay', 'overlay', 'confirmOverlay'];
     for (const id of overlays) {
       const node = document.getElementById(id);
       if (node && !node.hidden) {
@@ -851,6 +908,10 @@
     }
     return false;
   };
+
+  window.addEventListener('resize', () => {
+    if (window.mistLinkTop) window.mistLinkTop(Math.max(54, Math.round((document.querySelector('.mbar') || { getBoundingClientRect: () => ({ bottom: 54 }) }).getBoundingClientRect().bottom)));
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', buildMobileChrome);

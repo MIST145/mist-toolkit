@@ -331,13 +331,18 @@ final class MistBridge {
   /* ─────────────── categorias Link dentro da app ─────────────── */
 
   @JavascriptInterface
-  public boolean openLink(String url, String title) {
+  public boolean openLink(String url, String title, int topCss) {
     try {
-      activity.openLink(url, title);
+      activity.openLink(url, title, topCss);
       return true;
     } catch (Exception e) {
       return false;
     }
+  }
+
+  @JavascriptInterface
+  public void setLinkTop(int topCss) {
+    activity.setLinkTop(topCss);
   }
 
   @JavascriptInterface
