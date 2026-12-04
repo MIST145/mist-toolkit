@@ -420,6 +420,12 @@ main{position:fixed;inset:0 0 0 var(--sb);background:var(--bg)}
   .slot .acts .mini{width:31px;height:31px;background:rgba(5,8,13,.55)}
   .slot .acts .mini svg{width:15px;height:15px}
 
+  /* cartão das categorias Link: botões empilhados, fáceis de tocar */
+  .link-card{padding:24px 20px}
+  .link-card p{word-break:break-all}
+  .link-card .row{flex-direction:column;align-items:stretch;gap:8px;width:100%;max-width:300px}
+  .link-card .row .btn{width:100%;padding:13px 16px;font-size:10.5px}
+
   .add{margin:6px 8px 10px;height:44px}
   .add .lbl{opacity:1}
 

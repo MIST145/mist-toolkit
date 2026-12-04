@@ -399,7 +399,21 @@ async function moveRelative(cat, delta) {
   renderSidebar();
 }
 
-/** Android: um link externo abre no navegador em vez de um <webview> embutido. */
+/** Abre a página da categoria Link na WebView nativa (dentro da app). */
+function openLinkInline(category) {
+  if (window.mistOpenLink) return window.mistOpenLink(category.value, category.title);
+  return false;
+}
+
+/** Esconde a página Link nativa enquanto há gaveta/formulário por cima. */
+function mobileOverlay(open) {
+  if (window.MIST_MOBILE && window.mistLinkVisible) window.mistLinkVisible(!open);
+}
+
+/**
+ * Android: o link abre numa WebView nativa da própria app; o cartão fica por
+ * baixo e serve de rede de segurança (reabrir, abrir no navegador, editar).
+ */
 function linkCard(category) {
   const box = document.createElement('div');
   box.className = 'view-error link-card';
@@ -416,8 +430,14 @@ function linkCard(category) {
   const open = document.createElement('button');
   open.type = 'button';
   open.className = 'btn sm';
-  open.textContent = 'Abrir no navegador';
-  open.addEventListener('click', () => {
+  open.textContent = 'Abrir dentro da app';
+  open.addEventListener('click', () => openLinkInline(category));
+
+  const external = document.createElement('button');
+  external.type = 'button';
+  external.className = 'btn sm ghost';
+  external.textContent = 'Abrir no navegador';
+  external.addEventListener('click', () => {
     if (window.mistOpenExternal) window.mistOpenExternal(category.value);
   });
 
@@ -427,7 +447,7 @@ function linkCard(category) {
   edit.textContent = 'Editar categoria';
   edit.addEventListener('click', () => openForm(category));
 
-  actions.append(open, edit);
+  actions.append(open, external, edit);
   box.append(title, text, actions);
   return box;
 }
@@ -514,8 +534,9 @@ async function ensureView(category) {
 
   if (category.type === 'link') {
     if (window.MIST_MOBILE) {
-      // no Android não há <webview>: o link abre no navegador do sistema
+      // Android: o cartão fica por baixo e a página abre por cima, na própria app
       section.appendChild(linkCard(category));
+      openLinkInline(category);
     } else {
       const webview = document.createElement('webview');
       webview.className = 'embed-link';
@@ -577,7 +598,12 @@ async function show(id) {
   if (!category) {
     state.currentId = null;
     updateActive();
+    if (window.MIST_MOBILE && window.mistCloseLink) window.mistCloseLink();
     return;
+  }
+
+  if (window.MIST_MOBILE && category.type !== 'link' && window.mistCloseLink) {
+    window.mistCloseLink();
   }
 
   const entry = await ensureView(category);
@@ -759,6 +785,7 @@ function openForm(category) {
   clearErr();
 
   el.overlay.hidden = false;
+  mobileOverlay(true);
   el.fTitle.focus();
   el.fTitle.select();
 }
@@ -767,6 +794,7 @@ function closeForm() {
   el.overlay.hidden = true;
   state.editingId = null;
   clearErr();
+  mobileOverlay(false);
 }
 
 function renderParentOptions(category) {
@@ -879,12 +907,14 @@ function askDelete(category) {
       : 'Eliminar "' + category.title + '"? Esta ação não pode ser anulada.';
   }
   el.confirmOverlay.hidden = false;
+  mobileOverlay(true);
   el.confirmOk.focus();
 }
 
 function closeConfirm() {
   el.confirmOverlay.hidden = true;
   state.pendingDelete = null;
+  mobileOverlay(false);
 }
 
 async function doDelete() {
@@ -1053,6 +1083,7 @@ function runPalette(index) {
 
 function openPalette() {
   el.paletteOverlay.hidden = false;
+  mobileOverlay(true);
   el.paletteInput.value = '';
   renderPalette('');
   el.paletteInput.focus();
@@ -1060,6 +1091,7 @@ function openPalette() {
 
 function closePalette() {
   el.paletteOverlay.hidden = true;
+  mobileOverlay(false);
   paletteItems = [];
 }
 

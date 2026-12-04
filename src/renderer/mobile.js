@@ -748,18 +748,40 @@
 
   window.mistToolUrl = toolUrl;
   window.mistOpenExternal = (url) => N.openExternal(url);
+  window.mistOpenLink = (url, title) => {
+    try {
+      return N.openLink(url, title) !== false;
+    } catch (e) {
+      return false;
+    }
+  };
+  window.mistCloseLink = () => {
+    try { N.closeLink(); } catch (e) {}
+  };
+  window.mistLinkVisible = (visible) => {
+    try { N.linkVisible(visible); } catch (e) {}
+  };
+  window.mistReloadLink = () => {
+    try { N.reloadLink(); } catch (e) {}
+  };
   window.mistAppVersion = () => N.appVersion();
 
   initStore();
 
   /* ─────────────── UI móvel: gaveta + barra superior ─────────────── */
 
-  function buildMobileChrome() {
-    const body = document.body;
+  const body = document.body;
 
+  /** A gaveta é do shell: a WebView dos links tem de sair da frente. */
+  function setDrawer(open) {
+    body.classList.toggle('sb-open', open);
+    if (window.mistLinkVisible) window.mistLinkVisible(!open);
+  }
+
+  function buildMobileChrome() {
     const scrim = document.createElement('div');
     scrim.className = 'sb-scrim';
-    scrim.addEventListener('click', () => body.classList.remove('sb-open'));
+    scrim.addEventListener('click', () => setDrawer(false));
 
     const bar = document.createElement('div');
     bar.className = 'mbar';
@@ -769,7 +791,7 @@
     burger.className = 'mbar-btn';
     burger.setAttribute('aria-label', 'Abrir ferramentas');
     burger.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
-    burger.addEventListener('click', () => body.classList.toggle('sb-open'));
+    burger.addEventListener('click', () => setDrawer(!body.classList.contains('sb-open')));
 
     const title = document.createElement('span');
     title.className = 'mbar-title';
@@ -781,7 +803,8 @@
     search.setAttribute('aria-label', 'Ir para categoria');
     search.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>';
     search.addEventListener('click', () => {
-      body.classList.remove('sb-open');
+      setDrawer(false);
+      if (window.mistLinkVisible) window.mistLinkVisible(false);
       const palette = document.getElementById('paletteOverlay');
       const input = document.getElementById('paletteInput');
       if (palette) palette.hidden = false;
@@ -799,31 +822,31 @@
     if (aside) {
       aside.addEventListener('click', (event) => {
         if (event.target.closest('.item, .add, .mini')) {
-          setTimeout(() => body.classList.remove('sb-open'), 120);
+          setTimeout(() => setDrawer(false), 120);
         }
       });
     }
 
     document.addEventListener('click', (event) => {
       if (event.target.closest('#main') && body.classList.contains('sb-open')) {
-        body.classList.remove('sb-open');
+        setDrawer(false);
       }
     });
   }
 
   /** Botão físico "voltar": fecha o que estiver aberto antes de sair. */
   window.mistBack = function () {
-    const body = document.body;
     const overlays = ['paletteOverlay', 'overlay', 'confirmOverlay'];
     for (const id of overlays) {
       const node = document.getElementById(id);
       if (node && !node.hidden) {
         node.hidden = true;
+        if (window.mistLinkVisible) window.mistLinkVisible(true);
         return true;
       }
     }
     if (body.classList.contains('sb-open')) {
-      body.classList.remove('sb-open');
+      setDrawer(false);
       return true;
     }
     return false;

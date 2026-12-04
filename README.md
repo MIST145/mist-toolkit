@@ -34,7 +34,7 @@ A mesma app, portada para telemóvel sem duplicar as ferramentas: o `src/rendere
 | `categories-store.js` (fs + JSON) | mesmo modelo de dados, gravado via bridge em `files/categories.json` |
 | `dialog.showOpenDialog` | Storage Access Framework (seletor de ficheiros/pastas do Android) |
 | `will-download` + Guardar como | `MediaStore` → `Downloads/MIST Toolkit/` |
-| `<webview>` para categorias Link | abre no navegador do telemóvel |
+| `<webview>` para categorias Link | WebView nativa por cima da área da ferramenta (a página abre dentro da app) |
 | `src/main/shim.js` (clipboard) | `android/app/src/main/assets/shim/mobile-shim.js` (clipboard, `<input type=file>`, `<a download>` e `showDirectoryPicker`) |
 
 O shim móvel é injetado nas ferramentas pelo `AssetRouter`, por isso os HTML das ferramentas continuam sem uma linha alterada:
@@ -43,6 +43,17 @@ O shim móvel é injetado nas ferramentas pelo `AssetRouter`, por isso os HTML d
 - **`showDirectoryPicker`** (Renamer, Image Finder) → handle emulado por cima do SAF: listar, ler, escrever e apagar ficheiros na pasta escolhida.
 - **`<a download>` com `blob:`** → o ficheiro vai para `Downloads/MIST Toolkit/`.
 - **`navigator.clipboard`** → fallback `execCommand` quando o WebView não expõe a API.
+
+### Categorias Link no telemóvel
+
+As categorias de link abrem **dentro da app**, na própria área da categoria, como as de HTML:
+
+- Ao escolher a categoria, a página carrega numa WebView nativa que cobre a área da ferramenta; a barra superior continua acessível (gaveta e pesquisa).
+- A gaveta, o formulário e a paleta passam por cima: a WebView esconde-se e volta a aparecer quando fechas.
+- O botão **voltar** navega para trás na página; no início do histórico fecha-a e voltas ao cartão da categoria.
+- O cartão por baixo guarda sempre as saídas: **Abrir dentro da app**, **Abrir no navegador** (para sites que exigem o Chrome) e **Editar categoria**.
+- Links `mailto:`, `tel:` e `intent://` continuam a ir para as apps do sistema; `target="_blank"` abre na mesma WebView.
+- `<input type=file>` das páginas Link abre o seletor do Android; downloads `http(s)` vão para `Downloads/MIST Toolkit/` (blobs não são suportados).
 
 ### Limites conhecidos
 

@@ -328,6 +328,33 @@ final class MistBridge {
     }
   }
 
+  /* ─────────────── categorias Link dentro da app ─────────────── */
+
+  @JavascriptInterface
+  public boolean openLink(String url, String title) {
+    try {
+      activity.openLink(url, title);
+      return true;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  @JavascriptInterface
+  public void closeLink() {
+    activity.closeLink();
+  }
+
+  @JavascriptInterface
+  public void linkVisible(boolean visible) {
+    activity.setLinkVisible(visible);
+  }
+
+  @JavascriptInterface
+  public void reloadLink() {
+    activity.reloadLink();
+  }
+
   @JavascriptInterface
   public void toast(String message) {
     final String text = message == null ? "" : message;
