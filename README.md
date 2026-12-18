@@ -74,6 +74,20 @@ Requer JDK 17 + Android SDK 34 (`ANDROID_HOME`). O workflow compila também no G
 
 ---
 
+## Temas
+
+A aparência do shell vem de `src/renderer/themes.css` (carregada depois de `style.css`). Cada tema é um bloco de variáveis aplicado em `<html data-theme="…">`:
+
+| Tema | Ideia | Cores |
+|---|---|---|
+| `mist` | original | azul aço, cantos vivos, mono |
+| `holograma` | ciber violeta | fundo `#0a0a16 → #1a1a2e`, grelha de 40px, ciano `#00f7ff`, brilhos, raios 6px |
+| `crt` | terminal antigo | fósforo âmbar `#ffb000`, scanlines, cantos vivos |
+| `claro` | papel | fundo `#f3f0e8`, tinta `#1d2433`, serifa nos títulos, sombras suaves |
+| `synthwave` | neon | magenta `#ff2d95` e violeta, cantos 14px, brilhos rosas |
+
+Muda-se em **Gestão → Tema**; a escolha fica em `settings.theme` no `categories.json` e é aplicada no arranque. Os temas vestem o shell (barra, sidebar, modais, cartões, Gestão); o conteúdo das ferramentas HTML mantém o CSS próprio. As animações desligam-se com `prefers-reduced-motion`.
+
 ## Requisitos
 
 - **Windows 10/11 (x64)** para correr o instalador.

@@ -24,7 +24,8 @@ const state = {
   homeKind: 'none',
   homePicked: '',
   forceApp: new Set(),
-  settings: { home: { id: '', autoId: '' } }
+  theme: 'mist',
+  settings: { theme: 'mist', home: { id: '', autoId: '' } }
 };
 
 const el = {};
@@ -38,7 +39,7 @@ const el = {};
  'confirmOverlay', 'confirmText', 'confirmClose', 'confirmCancel', 'confirmOk', 'toasts',
  'paletteOverlay', 'paletteInput', 'paletteList',
  'manageBtn', 'manageOverlay', 'manageClose', 'manageDone', 'mgList',
- 'homeSeg', 'homeCatWrap', 'homeCat', 'homeLinkWrap', 'homeLink',
+ 'homeSeg', 'homeCatWrap', 'homeCat', 'homeLinkWrap', 'homeLink', 'themeList',
  'homeHtmlWrap', 'homeHtmlPath', 'homeHtmlPick', 'homeSave', 'homeNow']
   .forEach((id) => { el[id] = document.getElementById(id); });
 
@@ -1462,6 +1463,57 @@ function bindUi() {
   });
 }
 
+/* ═══════════════════ temas ═══════════════════ */
+
+const THEMES = [
+  { id: 'mist', name: 'MIST', desc: 'Original: azul aço, cantos vivos, mono.', dots: ['#05080d', '#00e5ff', '#c9e8f2'] },
+  { id: 'holograma', name: 'Holograma', desc: 'Violeta com grelha e brilhos ciano.', dots: ['#0a0a16', '#007bff', '#00f7ff'] },
+  { id: 'crt', name: 'CRT Âmbar', desc: 'Terminal antigo, scanlines e fósforo âmbar.', dots: ['#0b0803', '#ffb000', '#ffd98a'] },
+  { id: 'claro', name: 'Claro', desc: 'Papel, tinta escura, sombras suaves.', dots: ['#f3f0e8', '#2f5bd7', '#1d2433'] },
+  { id: 'synthwave', name: 'Synthwave', desc: 'Magenta e violeta, cantos largos.', dots: ['#12002b', '#ff2d95', '#7b2ff7'] }
+];
+
+function applyTheme(id) {
+  state.theme = THEMES.some((t) => t.id === id) ? id : 'mist';
+  document.documentElement.setAttribute('data-theme', state.theme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', state.theme === 'claro' ? '#f3f0e8' : state.theme === 'crt' ? '#0b0803' : state.theme === 'synthwave' ? '#12002b' : state.theme === 'holograma' ? '#0a0a16' : '#05080d');
+}
+
+function renderThemes() {
+  el.themeList.textContent = '';
+  for (const theme of THEMES) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'th-card' + (state.theme === theme.id ? ' on' : '');
+    card.dataset.theme = theme.id;
+    card.setAttribute('aria-pressed', state.theme === theme.id ? 'true' : 'false');
+    const dots = document.createElement('span');
+    dots.className = 'th-dots';
+    for (const color of theme.dots) {
+      const dot = document.createElement('i');
+      dot.style.background = color;
+      dots.appendChild(dot);
+    }
+    const name = document.createElement('b');
+    name.textContent = theme.name;
+    const desc = document.createElement('small');
+    desc.textContent = theme.desc;
+    card.append(dots, name, desc);
+    card.addEventListener('click', () => chooseTheme(theme.id));
+    el.themeList.appendChild(card);
+  }
+}
+
+async function chooseTheme(id) {
+  applyTheme(id);
+  renderThemes();
+  if (!api.saveSettings) return;
+  const res = await api.saveSettings({ theme: id });
+  if (!res || !res.ok) return toast('Tema aplicado, mas não ficou guardado.', 'err');
+  state.settings = res.data.settings;
+}
+
 /* ═══════════════════ gestão ═══════════════════ */
 
 const HOME_ICON = '<svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/></svg>';
@@ -1536,6 +1588,7 @@ function renderManage() {
     kind = target.id === autoHomeId() ? (target.type === 'html' ? 'html' : 'link') : 'category';
   }
   setHomeKind(kind, target);
+  renderThemes();
   el.homeNow.textContent = target ? 'Agora: ' + target.title : 'Agora: primeira categoria da lista';
   renderManageList();
 }
@@ -1710,6 +1763,7 @@ async function init() {
     const res = await api.getSettings();
     if (res && res.ok && res.data && res.data.settings) state.settings = res.data.settings;
   }
+  applyTheme(state.settings.theme || 'mist');
 
   api.onMenuAction((action) => {
     const current = state.categories.find((c) => c.id === state.currentId) || null;

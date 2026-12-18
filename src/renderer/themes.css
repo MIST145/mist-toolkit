@@ -1,0 +1,189 @@
+/* ══════════════════════════════════════════════════════════════
+   MIST // Toolkit — temas
+   Cada tema é um conjunto de tokens (cores, raios, fontes, brilhos)
+   aplicado em <html data-theme="…">. As regras do fundo usam só tokens,
+   por isso um tema novo é apenas um bloco de variáveis.
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── base (mist) ── */
+:root{
+  --bg:#05080d; --panel:#0a1119; --panel2:#0d1722; --line:#12304a;
+  --accent:#00e5ff; --accent-rgb:0 229 255; --text:#c9e8f2; --dim:#5d7f92;
+  --cyan:var(--accent); --blue:#007bff;
+  --ui-font:'Share Tech Mono',Consolas,'Courier New',monospace;
+  --head:'Orbitron','Share Tech Mono',sans-serif;
+  --r:0px; --r-sm:0px; --r-lg:0px;
+  --item-bg:transparent; --item-border:transparent;
+  --item-hover:rgb(var(--accent-rgb) / .05); --item-hover-border:transparent;
+  --item-on-bg:rgb(var(--accent-rgb) / .08); --item-on-border:var(--line);
+  --item-on-shadow:none; --bar-shadow:0 0 10px var(--accent);
+  --glow-text:none; --logo-shadow:inset 0 0 10px rgb(var(--accent-rgb) / .15);
+  --btn-shadow:none; --btn-hover-shadow:none; --seg-shadow:none;
+  --modal-bg:var(--panel); --modal-shadow:0 28px 80px rgba(0,0,0,.75);
+  --mbar-bg:rgba(5,8,13,.94); --sb-bg:var(--panel);
+  --sb-extra:none; --page-extra:none; --logo-bg:transparent; --logo-fg:var(--accent);
+  --ease:cubic-bezier(.4,0,.2,1); --t-fast:.14s; --t-mid:.2s;
+}
+
+/* ── holograma (ciber violeta, grelha, brilhos) ── */
+html[data-theme="holograma"]{
+  --bg:#0a0a16; --panel:rgba(26,26,46,.92); --panel2:rgba(42,42,72,.9);
+  --line:rgba(0,247,255,.28); --accent:#00f7ff; --accent-rgb:0 247 255;
+  --text:#eaf6ff; --dim:#8ea6c8;
+  --ui-font:'Rajdhani','Segoe UI',sans-serif; --head:'Orbitron',sans-serif;
+  --r:6px; --r-sm:4px; --r-lg:10px;
+  --item-bg:rgba(26,26,46,.5); --item-border:transparent;
+  --item-hover:rgba(42,42,72,.72); --item-hover-border:rgba(0,247,255,.3);
+  --item-on-bg:rgba(0,123,255,.22); --item-on-border:#007bff;
+  --item-on-shadow:0 0 14px rgba(0,123,255,.45);
+  --glow-text:0 0 8px rgba(0,247,255,.75);
+  --logo-shadow:0 0 14px rgba(0,123,255,.5), inset 0 0 10px rgba(0,247,255,.25);
+  --btn-hover-shadow:0 0 12px rgba(0,123,255,.45); --seg-shadow:0 0 10px rgba(0,247,255,.25);
+  --modal-bg:linear-gradient(145deg, rgba(26,26,46,.97), rgba(42,42,72,.97));
+  --modal-shadow:0 24px 70px rgba(0,0,0,.7), 0 0 0 1px rgba(0,247,255,.12);
+  --mbar-bg:linear-gradient(180deg, rgba(10,10,22,.97), rgba(26,26,46,.92));
+  --sb-bg:linear-gradient(160deg, rgba(10,10,22,.96), rgba(26,26,46,.99));
+  --logo-bg:linear-gradient(140deg, #007bff, #6a5acd); --logo-fg:#fff;
+  --ease:cubic-bezier(.68,-.55,.265,1.55); --t-fast:.2s; --t-mid:.3s;
+}
+
+/* ── crt (fósforo âmbar, scanlines) ── */
+html[data-theme="crt"]{
+  --bg:#0b0803; --panel:#120c04; --panel2:#1a1106; --line:#4a3308;
+  --accent:#ffb000; --accent-rgb:255 176 0; --text:#ffd98a; --dim:#a3781f;
+  --ui-font:'Share Tech Mono',Consolas,monospace; --head:'Share Tech Mono',monospace;
+  --r:0px; --r-sm:0px; --r-lg:0px;
+  --item-bg:transparent; --item-hover:rgb(255 176 0 / .08);
+  --item-on-bg:rgb(255 176 0 / .14); --item-on-border:#ffb000;
+  --item-on-shadow:0 0 12px rgba(255,176,0,.35); --bar-shadow:0 0 12px #ffb000;
+  --glow-text:0 0 9px rgba(255,176,0,.85); --logo-shadow:inset 0 0 12px rgba(255,176,0,.3);
+  --mbar-bg:rgba(11,8,3,.96); --modal-shadow:0 0 0 1px #4a3308, 0 24px 60px rgba(0,0,0,.85);
+  --t-fast:.1s; --t-mid:.14s;
+}
+
+/* ── claro (papel, editorial) ── */
+html[data-theme="claro"]{
+  --bg:#f3f0e8; --panel:#ffffff; --panel2:#faf8f3; --line:#dcd5c6;
+  --accent:#2f5bd7; --accent-rgb:47 91 215; --text:#1d2433; --dim:#6b7280;
+  --ui-font:system-ui,'Segoe UI',Roboto,sans-serif; --head:Georgia,'Times New Roman',serif;
+  --r:10px; --r-sm:8px; --r-lg:14px;
+  --item-bg:transparent; --item-hover:#f0ece1; --item-hover-border:transparent;
+  --item-on-bg:#e7edfd; --item-on-border:#c7d4f7; --item-on-shadow:0 2px 8px rgba(29,36,51,.07);
+  --bar-shadow:none; --glow-text:none; --logo-shadow:none;
+  --modal-bg:#ffffff; --modal-shadow:0 24px 60px rgba(29,36,51,.18);
+  --mbar-bg:rgba(255,255,255,.96); --sb-bg:#ffffff;
+  --logo-bg:linear-gradient(140deg, #2f5bd7, #5b8def); --logo-fg:#fff;
+  --ease:cubic-bezier(.2,.8,.2,1); --t-fast:.16s; --t-mid:.22s;
+}
+
+/* ── synthwave (magenta/violeta, cantos largos) ── */
+html[data-theme="synthwave"]{
+  --bg:#12002b; --panel:#1b0640; --panel2:#26084f; --line:#5b2a9e;
+  --accent:#ff2d95; --accent-rgb:255 45 149; --text:#f7ecff; --dim:#b295d6;
+  --ui-font:'Rajdhani','Segoe UI',sans-serif; --head:'Orbitron',sans-serif;
+  --r:14px; --r-sm:10px; --r-lg:20px;
+  --item-bg:rgba(38,8,79,.55); --item-hover:rgba(60,12,120,.75);
+  --item-hover-border:rgba(255,45,149,.45);
+  --item-on-bg:linear-gradient(90deg, rgba(255,45,149,.28), rgba(123,47,247,.28));
+  --item-on-border:#ff2d95; --item-on-shadow:0 0 18px rgba(255,45,149,.5);
+  --bar-shadow:0 0 14px #ff2d95; --glow-text:0 0 10px rgba(255,45,149,.8);
+  --logo-shadow:0 0 18px rgba(255,45,149,.55), inset 0 0 12px rgba(123,47,247,.4);
+  --btn-hover-shadow:0 0 14px rgba(255,45,149,.5); --seg-shadow:0 0 12px rgba(255,45,149,.35);
+  --modal-bg:linear-gradient(150deg, #1b0640, #2b0b4a);
+  --modal-shadow:0 24px 70px rgba(0,0,0,.7), 0 0 0 1px rgba(255,45,149,.15);
+  --mbar-bg:linear-gradient(180deg, rgba(18,0,43,.97), rgba(43,11,74,.92));
+  --sb-bg:linear-gradient(165deg, #170238, #26084f);
+  --logo-bg:linear-gradient(140deg, #ff2d95, #7b2ff7); --logo-fg:#fff;
+  --ease:cubic-bezier(.68,-.55,.265,1.55); --t-fast:.2s; --t-mid:.32s;
+}
+
+/* ═════════ regras que seguem os tokens (iguais para todos) ═════════ */
+html,body{background:var(--bg);color:var(--text);font-family:var(--ui-font)}
+.sb{background:var(--sb-bg);border-right:1px solid var(--line)}
+.brand{border-bottom:1px solid var(--line)}
+.brand b,.mbar-title b{color:var(--accent);text-shadow:var(--glow-text)}
+.logo{
+  border-radius:var(--r);border-color:var(--accent);color:var(--logo-fg);background:var(--logo-bg);
+  text-shadow:var(--glow-text);box-shadow:var(--logo-shadow);
+}
+.item{
+  border-radius:var(--r);background:var(--item-bg);border:1px solid var(--item-border);
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
+}
+.item:hover{background:var(--item-hover);border-color:var(--item-hover-border)}
+.item.on{background:var(--item-on-bg);border-color:var(--item-on-border);color:var(--accent);box-shadow:var(--item-on-shadow)}
+.item.on::before{background:var(--accent);box-shadow:var(--bar-shadow);border-radius:var(--r-sm)}
+.item:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+.add{border-radius:var(--r)}
+.add:hover{color:var(--accent);border-color:var(--accent);background:rgb(var(--accent-rgb) / .08)}
+.btn{
+  border-radius:var(--r);border-color:var(--accent);color:var(--accent);
+  background:rgb(var(--accent-rgb) / .08);box-shadow:var(--btn-shadow);
+  transition:background var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+}
+.btn:hover{background:rgb(var(--accent-rgb) / .16);box-shadow:var(--btn-hover-shadow)}
+.btn.ghost{border-color:var(--line);color:var(--dim);background:transparent;box-shadow:none}
+.mini{border-radius:var(--r-sm)}
+.mini:hover{color:var(--accent);border-color:var(--accent)}
+.seg-b{border-radius:var(--r);transition:color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),background var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
+.seg-b.on{color:var(--accent);border-color:var(--accent);background:rgb(var(--accent-rgb) / .1);box-shadow:var(--seg-shadow)}
+.fld input,.fld textarea,.fld select{
+  border-radius:var(--r);background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  font-family:var(--ui-font);
+}
+.fld input:focus,.fld textarea:focus,.fld select:focus{border-color:var(--accent);box-shadow:0 0 0 1px rgb(var(--accent-rgb) / .35)}
+.modal{border-radius:var(--r-lg);background:var(--modal-bg);border:1px solid var(--line);box-shadow:var(--modal-shadow)}
+.modal-h{border-bottom:1px solid var(--line)}
+.modal-h h2{color:var(--accent);text-shadow:var(--glow-text);font-family:var(--head)}
+.toast{border-radius:var(--r);background:var(--panel2);border:1px solid var(--line);border-left:2px solid var(--accent)}
+.view-error h3{color:var(--accent);text-shadow:var(--glow-text);font-family:var(--head)}
+.view-error .btn{border-radius:var(--r)}
+.mbar{background:var(--mbar-bg);border-bottom:1px solid var(--line)}
+.mbar-btn{border-radius:var(--r);border-color:var(--line)}
+.mbar-btn:active{background:rgb(var(--accent-rgb) / .12);border-color:var(--accent)}
+.mbar-title{font-family:var(--head);color:var(--text)}
+.mg-row,.mg-themes .th-card{border-radius:var(--r);border:1px solid var(--line);background:var(--panel2)}
+.mg-row:hover{border-color:var(--accent)}
+.mg-sw{border-radius:999px;border-color:var(--line)}
+.mg-sw[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.mg-star.on{color:var(--accent);text-shadow:var(--glow-text)}
+.nav-label{color:var(--dim)}
+.fav-mark{color:var(--accent);text-shadow:var(--glow-text)}
+::-webkit-scrollbar-thumb{background:var(--accent);border-radius:var(--r-sm)}
+::-webkit-scrollbar-thumb:hover{background:var(--accent);filter:brightness(1.25)}
+
+/* ═════════ efeitos por tema ═════════ */
+/* grelha holográfica + varredura na sidebar */
+html[data-theme="holograma"] #main::before,
+html[data-theme="synthwave"] #main::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(0,123,255,.09) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(0,123,255,.09) 1px,transparent 1px);
+  background-size:40px 40px;
+}
+html[data-theme="synthwave"] #main::before{
+  background-image:linear-gradient(rgba(255,45,149,.10) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,45,149,.10) 1px,transparent 1px);
+}
+html[data-theme="holograma"] .sb::after,
+html[data-theme="synthwave"] .sb::after{
+  content:"";position:absolute;left:0;right:0;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  opacity:.5;animation:th-scan 7s linear infinite;
+}
+html[data-theme="crt"] body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:9998;
+  background:repeating-linear-gradient(180deg, rgba(255,176,0,.055) 0 1px, transparent 1px 3px);
+  animation:th-flicker 6s steps(60) infinite;
+}
+html[data-theme="claro"] .sb{box-shadow:0 0 0 1px rgba(29,36,51,.04), 0 8px 30px rgba(29,36,51,.06)}
+html[data-theme="claro"] .logo{text-shadow:none;border-color:transparent}
+html[data-theme="claro"] .modal-h h2{color:var(--text)}
+
+@keyframes th-scan{0%{top:-4px}100%{top:100%}}
+@keyframes th-flicker{0%,96%,100%{opacity:.5}97%{opacity:.35}98%{opacity:.6}}
+
+@media (prefers-reduced-motion: reduce){
+  html[data-theme] .sb::after,html[data-theme] body::after{animation:none}
+  .item,.btn,.seg-b{transition:none}
+}

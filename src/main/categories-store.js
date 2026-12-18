@@ -29,9 +29,12 @@ let cache = null;
 /** Preferências da app (página inicial). Vivem no mesmo categories.json. */
 let settings = { home: { id: '', autoId: '' } };
 
+const THEMES = new Set(['mist', 'holograma', 'crt', 'claro', 'synthwave']);
+
 function normalizeSettings(raw) {
   const home = raw && typeof raw.home === 'object' && raw.home ? raw.home : {};
   return {
+    theme: THEMES.has(raw && raw.theme) ? raw.theme : 'mist',
     home: {
       id: typeof home.id === 'string' ? home.id : '',
       autoId: typeof home.autoId === 'string' ? home.autoId : ''
@@ -594,7 +597,8 @@ function getSettings() {
 async function saveSettings(input = {}) {
   const { storeFile } = paths();
   const home = input && typeof input.home === 'object' && input.home ? input.home : {};
-  settings = normalizeSettings({ home: { ...settings.home, ...home } });
+  const theme = typeof input.theme === 'string' ? input.theme : settings.theme;
+  settings = normalizeSettings({ theme, home: { ...settings.home, ...home } });
   await writeStore(storeFile, cache || [], settings);
   return getSettings();
 }

@@ -147,6 +147,17 @@ main{position:fixed;inset:0 0 0 var(--sb);background:var(--bg)}
 .mg-txt small{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mg-row .mini.star-on{color:var(--cyan)}
 .mg-row .mini.star-on svg{fill:currentColor}
+.mg-themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.th-card{
+  display:flex;flex-direction:column;gap:6px;padding:10px;text-align:left;cursor:pointer;
+  font-family:var(--mono);color:var(--dim);transition:border-color .12s,color .12s,background .12s;
+}
+.th-card:hover{color:var(--text)}
+.th-card.on{color:var(--cyan);border-color:var(--cyan)}
+.th-card b{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:inherit}
+.th-card small{font-size:10.5px;line-height:1.35;color:var(--dim)}
+.th-dots{display:flex;gap:4px}
+.th-dots i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.18);display:block}
 .mg-sw{
   flex:none;width:38px;height:20px;border:1px solid var(--line);border-radius:11px;
   background:transparent;position:relative;cursor:pointer;padding:0;

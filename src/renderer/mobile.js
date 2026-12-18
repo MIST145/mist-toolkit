@@ -18,6 +18,7 @@
   const MAX_HTML_BYTES = 8 * 1024 * 1024;
   const MAX_ENTRIES = 200;
   const TYPES = new Set(['html', 'link']);
+  const THEMES = new Set(['mist', 'holograma', 'crt', 'claro', 'synthwave']);
   const MODES = new Set(['app', 'browser', 'ask']);
   const DEFAULT_ICON =
     '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>';
@@ -162,6 +163,7 @@
   function normalizeSettings(raw) {
     const home = raw && typeof raw.home === 'object' && raw.home ? raw.home : {};
     return {
+      theme: THEMES.has(raw && raw.theme) ? raw.theme : 'mist',
       home: {
         id: typeof home.id === 'string' ? home.id : '',
         autoId: typeof home.autoId === 'string' ? home.autoId : ''
@@ -420,7 +422,8 @@
 
   function saveSettings(input) {
     const home = input && typeof input.home === 'object' && input.home ? input.home : {};
-    settings = normalizeSettings({ home: Object.assign({}, settings.home, home) });
+    const theme = input && typeof input.theme === 'string' ? input.theme : settings.theme;
+    settings = normalizeSettings({ theme, home: Object.assign({}, settings.home, home) });
     persist();
     return getSettings();
   }
